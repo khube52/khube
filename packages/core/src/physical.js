@@ -19,6 +19,30 @@ export class PhysicalSolve {
         this.success = success;
         this.allowEstimatedEndpoints = allowEstimatedEndpoints;
     }
+    guideFeedback = null;
+    guideDelayUntil = 0;
+    mistakes = 0;
+    /** During free manipulation, abandon correction chains and wait for a stable state. */
+    guideTurn(move, state, arrival) { const expected = this.pending[0]; if (signature(state) === this.target) {
+        this.pending = [];
+        this.phase = 'ready';
+        this.guideFeedback = null;
+        this.mistakes = 0;
+        return;
+    } const correct = expected === move || (expected?.endsWith('2') && expected[0] === move[0]); this.guideFeedback = correct ? 'ok' : expected?.[0] === move[0] ? 'direction' : 'wrong'; this.mistakes = correct ? 0 : this.mistakes + 1; if (this.mistakes >= 2) {
+        this.phase = 'waiting';
+        this.pending = [];
+        this.guideDelayUntil = arrival + 1500;
+        this.reason = 'Échauffement · nouveau trajet après 1,5 s d’immobilité.';
+        return;
+    } this.pending = reducePath([invertMove(move), ...this.pending]); }
+    waitingTurn(state, arrival) { if (this.guideDelayUntil) {
+        this.guideDelayUntil = arrival + 1500;
+        return;
+    } this.sync(state); if (this.phase === 'waiting') {
+        this.guideDelayUntil = arrival + 1500;
+        this.reason = 'Échauffement · nouveau trajet après 1,5 s d’immobilité.';
+    } }
     timeEstimated = false;
     observations = [];
     /** Keep real device intervals wherever possible; extrapolate missing endpoints only from receipt times. */
@@ -67,12 +91,12 @@ export class PhysicalSolve {
     lastElapsed = 0;
     recovering = false;
     recovered = [];
-    begin(scramble, state, origin = solved()) { this.origin = origin; this.scramble = [...scramble]; this.goal = applyAlg(origin, scramble); this.target = signature(this.goal); this.moves = []; this.observations = []; this.timeEstimated = false; this.recovered = []; this.timeMs = 0; this.lastElapsed = 0; this.reason = ''; this.recovering = false; this.pending = []; this.phase = 'waiting'; if (state)
+    begin(scramble, state, origin = solved()) { this.guideFeedback = null; this.guideDelayUntil = 0; this.mistakes = 0; this.origin = origin; this.scramble = [...scramble]; this.goal = applyAlg(origin, scramble); this.target = signature(this.goal); this.moves = []; this.observations = []; this.timeEstimated = false; this.recovered = []; this.timeMs = 0; this.lastElapsed = 0; this.reason = ''; this.recovering = false; this.pending = []; this.phase = 'waiting'; if (state)
         this.sync(state); }
     targetState() { return this.goal; }
     /** Replace the setup route without changing the original target or recorded scramble. */
     setGuidePath(state, path) { if (this.phase !== 'waiting' || signature(applyAlg(state, path)) !== this.target)
-        throw Error('Trajet invalide'); this.origin = state; this.scramble = [...path]; this.pending = reducePath(path); this.recovering = false; this.reason = ''; this.phase = this.pending.length ? 'guiding' : 'ready'; }
+        throw Error('Trajet invalide'); this.guideDelayUntil = 0; this.guideFeedback = null; this.mistakes = 0; this.origin = state; this.scramble = [...path]; this.pending = reducePath(path); this.recovering = false; this.reason = ''; this.phase = this.pending.length ? 'guiding' : 'ready'; }
     // A lost packet during setup must not create a false start or a false record.
     recoverSetup() { if (['waiting', 'guiding', 'ready'].includes(this.phase)) {
         this.recovering = true;
@@ -84,6 +108,8 @@ export class PhysicalSolve {
     sync(state) {
         const key = signature(state);
         if (this.phase === 'waiting') {
+            if (this.guideDelayUntil)
+                return;
             if (key === this.target) {
                 this.pending = [];
                 this.phase = 'ready';
@@ -132,16 +158,11 @@ export class PhysicalSolve {
         }
     }
     /** A facelet-confirmed turn has no device timestamp. Keep exact solve endpoints only. */
-    recoveredMove(move, state, arrival = 0) { const key = signature(state); if (this.phase === 'waiting') {
-        this.sync(state);
+    recoveredMove(move, state, arrival = 0) { if (this.phase === 'waiting') {
+        this.waitingTurn(state, arrival);
         return;
     } if (this.phase === 'guiding') {
-        if (key === this.target) {
-            this.pending = [];
-            this.phase = 'ready';
-        }
-        else
-            this.pending = reducePath([invertMove(move), ...this.pending]);
+        this.guideTurn(move, state, arrival);
         return;
     } if (this.allowEstimatedEndpoints && ['ready', 'running'].includes(this.phase)) {
         const first = this.phase === 'ready';
@@ -165,16 +186,11 @@ export class PhysicalSolve {
         this.lost('Horodatage du premier ou dernier mouvement manquant : tentative non enregistrée.'); }
     lost(reason) { if (this.phase === 'finished')
         return; this.phase = 'interrupted'; this.reason = reason; this.pending = []; }
-    move(move, state, deviceMs, arrival) { const key = signature(state); if (this.phase === 'waiting') {
-        this.sync(state);
+    move(move, state, deviceMs, arrival) { if (this.phase === 'waiting') {
+        this.waitingTurn(state, arrival);
         return;
     } if (this.phase === 'guiding') {
-        if (key === this.target) {
-            this.pending = [];
-            this.phase = 'ready';
-            return;
-        }
-        this.pending = reducePath([invertMove(move), ...this.pending]);
+        this.guideTurn(move, state, arrival);
         return;
     } if (this.phase === 'confirming') {
         this.lost('Nouveau mouvement avant confirmation de la résolution.');

@@ -177,7 +177,7 @@ export class CubeView {
         this.object.append(temp);
         // Core uses y-up coordinates; CSS uses y-down. Reflections invert X/Z rotation signs.
         const angle = dir * turns * 90 * (axis === 1 ? 1 : -1), fn = ['rotateX', 'rotateY', 'rotateZ'][axis];
-        const duration = turns === 2 ? 180 : 125;
+        const duration = turns === 2 ? 115 : 80;
         const generation = ++this.turnGeneration;
         let start = null;
         moving.style.transform = `${fn}(0deg)`;

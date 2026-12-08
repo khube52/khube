@@ -36,6 +36,8 @@ export class GanStream {
         this.grace = grace;
         this.requestHistory = requestHistory;
     }
+    /** Drop the prior counter and history after a user-confirmed hardware reset. */
+    invalidate() { this.state = null; this.serial = null; this.moves.clear(); this.snapshots.clear(); this.resetGap(); }
     get synchronized() { return this.state !== null; }
     log(message) { this.emit({ type: 'log', message }); }
     resetGap() { this.since = null; this.requested.clear(); this.requestAt = -Infinity; this.requestCount = 0; }
