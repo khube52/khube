@@ -64,7 +64,7 @@ export function movablePanels(panels, reset) {
             panel.style.setProperty("--widget-width", `${clamp(size.width, 150, innerWidth - 16)}px`);
             panel.style.setProperty("--widget-height", `${clamp(size.height, 76, innerHeight - 62)}px`);
             panel.classList.add("sized-widget");
-            const fit = fitWidget(id === 'metrics' ? 'metrics' : 'recent', clamp(size.width, 150, innerWidth - 16), clamp(size.height, 76, innerHeight - 62));
+            const fit = fitWidget(id === 'metrics' || id === 'training-stat' ? 'metrics' : 'recent', clamp(size.width, 150, innerWidth - 16), clamp(size.height, 76, innerHeight - 62));
             panel.style.setProperty("--widget-scale", String(id === 'training-alg' ? Math.max(.85, Math.min(1.7, Math.sqrt(clamp(size.width, 150, innerWidth - 16) / 300 * clamp(size.height, 76, innerHeight - 62) / 350))) : fit.scale));
             panel.style.setProperty("--widget-columns", String(fit.columns));
         }
@@ -89,7 +89,7 @@ export function movablePanels(panels, reset) {
         observer.observe(panel);
     for (const { id, panel, handle } of panels) {
         let drag = null;
-        if (id === 'metrics' || id === 'recent' || id === 'training-alg') {
+        if (id === 'metrics' || id === 'recent' || id === 'training-alg' || id === 'training-stat') {
             for (const axis of ['x', 'y', 'both']) {
                 const grip = document.createElement('button');
                 grip.type = 'button';
