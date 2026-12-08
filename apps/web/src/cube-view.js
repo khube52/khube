@@ -57,13 +57,22 @@ export class CubeView {
             this.object.append(plane);
             this.net.append(flat);
         }
-        let last = null;
-        scene.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; scene.setPointerCapture(e.pointerId); this.gyro = null; this.shownPose = null; cancelAnimationFrame(this.poseFrame); this.poseFrame = 0; });
-        scene.addEventListener('pointermove', e => { if (!last)
-            return; this.ry += (e.clientX - last[0]) * .65; this.rx -= (e.clientY - last[1]) * .65; last = [e.clientX, e.clientY]; this.orient(); });
-        const stop = () => { last = null; };
+        let drag = null;
+        scene.addEventListener('pointerdown', e => { if (!e.isPrimary || e.button !== 0 || drag)
+            return; e.preventDefault(); drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; try {
+            scene.setPointerCapture(e.pointerId);
+        }
+        catch { } this.gyro = null; this.shownPose = null; cancelAnimationFrame(this.poseFrame); this.poseFrame = 0; });
+        scene.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId)
+            return; if (e.pointerType === 'mouse' && !(e.buttons & 1)) {
+            drag = null;
+            return;
+        } this.ry += (e.clientX - drag.x) * .65; this.rx -= (e.clientY - drag.y) * .65; drag.x = e.clientX; drag.y = e.clientY; this.orient(); });
+        const stop = (e) => { if (drag?.id === e.pointerId)
+            drag = null; };
         scene.addEventListener('pointerup', stop);
         scene.addEventListener('pointercancel', stop);
+        scene.addEventListener('lostpointercapture', stop);
         this.orient();
         this.setView('3d');
     }

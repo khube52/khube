@@ -27,13 +27,6 @@ export function mountCompactReport(parent, solve) {
         label.className = 'chrono-cfop-segment';
         label.style.flex = `${phase.timeMs} 1 0`;
         label.title = text;
-        if (a.totalMs > 0 && phase.timeMs / a.totalMs < .13) {
-            const badge = document.createElement('span');
-            badge.style.color = colors[i];
-            badge.textContent = text;
-            skipped.append(badge);
-            label.dataset.short = 'true';
-        }
         const name = document.createElement('small');
         name.textContent = phase.label;
         name.style.color = colors[i];
@@ -41,7 +34,10 @@ export function mountCompactReport(parent, solve) {
         value.textContent = (phase.estimated ? '≈ ' : '') + formatTime(phase.timeMs);
         const bar = document.createElement('i');
         bar.style.background = colors[i];
-        label.append(name, value, bar);
+        const caption = document.createElement('div');
+        caption.className = 'chrono-cfop-caption';
+        caption.append(name, value);
+        label.append(caption, bar);
         if (i === 1)
             label.title = a.pairs.map(p => p.label + ' : ' + formatTime(p.timeMs)).join(' · ');
         labels.append(label);
@@ -50,5 +46,26 @@ export function mountCompactReport(parent, solve) {
     note.className = 'chrono-cfop-note';
     note.textContent = 'Croix blanche' + (a.estimated ? ' · limites estimées' : '');
     parent.append(labels, skipped, note);
+    // Keep each caption centered on its own segment, even when it is narrower than its text.
+    // Stagger only colliding captions. Zero-time phases remain separate from the bar.
+    const fit = () => { const segments = Array.from(labels.querySelectorAll('.chrono-cfop-segment')); const ends = []; for (const segment of segments) {
+        const caption = segment.querySelector('.chrono-cfop-caption');
+        const rect = segment.getBoundingClientRect();
+        const width = caption.getBoundingClientRect().width;
+        const center = rect.left + rect.width / 2;
+        let lane = ends.findIndex(right => right + 5 <= center - width / 2);
+        if (lane < 0)
+            lane = ends.length;
+        ends[lane] = center + width / 2;
+        caption.style.setProperty('--caption-lane', String(lane));
+    } labels.style.setProperty('--caption-lanes', String(Math.max(1, ends.length))); };
+    fit();
+    if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(() => { if (!labels.isConnected) {
+            observer.disconnect();
+            return;
+        } fit(); });
+        observer.observe(labels);
+    }
 }
 //# sourceMappingURL=compact-report.js.map
