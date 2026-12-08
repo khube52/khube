@@ -1,0 +1,46 @@
+{
+  "name": "khube",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm run build:offline && node scripts/serve.mjs",
+    "build": "npm run build:offline",
+    "build:offline": "tsc -p tsconfig.json && node scripts/copy.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "npm run typecheck",
+    "test": "npm run build:offline && node --test tests/*.test.mjs",
+    "dev:react": "vite apps/web",
+    "build:react": "vite build apps/web",
+    "test:e2e": "python tests/browser_test.py",
+    "test:panels": "python tests/panels_browser_test.py",
+    "test:compact": "python tests/compact_browser_test.py",
+    "test:gan": "python tests/gan_browser_test.py",
+    "test:render": "python tests/render_browser_test.py",
+    "test:training": "python tests/training_browser_test.py",
+    "test:history": "python tests/history_browser_test.py",
+    "test:route": "python tests/route_browser_test.py",
+    "test:training-layout": "python tests/training_layout_browser_test.py",
+    "test:focus-feedback": "python tests/focus_feedback_browser_test.py",
+    "test:training-estimate": "python tests/training_estimate_browser_test.py",
+    "test:gatt-queue": "python tests/gatt_queue_browser_test.py",
+    "test:mobile": "python tests/mobile_browser_test.py"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3",
+    "vite": "^7.0.0"
+  },
+  "dependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "cubing": "^0.63.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

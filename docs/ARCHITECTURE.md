@@ -1,0 +1,7 @@
+# Architecture
+
+`packages/core` has no DOM, React or Bluetooth dependency. Cube state is a list of colored stickers at integer coordinates and unit outward normals, with quarter-turn rotations on selected layers. `packages/devices` publishes normalized events; `VirtualCube` holds state and exposes MOVE/STATE/GYROSCOPE/DISCONNECTED. `packages/storage` owns the versioned snapshot schema, validation, transactional IndexedDB writes and CSV encoding. `apps/web/src` contains the view and controller. A single cube state feeds 3D and 2D rendering; gyro only changes view transform. `react-entry.jsx` is a React mounting shell for shared DOM UI, and injects cubing.js scramble provider. The autonomous entry does not need third-party JS at runtime.
+
+The code is a first alpha: shared DOM controller is not yet a full React component architecture. The initial storage snapshot is efficient enough for small tester datasets but not the final high-volume schema. See DECISIONS.md.
+
+Phase 3: `packages/core/src/cfop.ts` provides the verified catalogue, physical notation conversion and goal predicates; `training.ts` wraps the existing parameterized `PhysicalSolve` domain machine for training and exposes per-case statistics. `apps/web/src/training-ui.ts` draws the case diagrams and the dedicated training workflow, consuming the same decoded GATT events as the chrono via page-based routing. `packages/storage/src/db.ts` adds optional-on-import training data to the existing v1 snapshot. No new runtime dependency or GATT protocol change.

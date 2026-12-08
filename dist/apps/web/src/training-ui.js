@@ -1,0 +1,236 @@
+import { updateClock } from './clock.js';
+import { setupPlanner } from './route-planner.js';
+import { applyAlg, applyMove, faceColor, FACES, solved } from '../../../packages/core/src/cube.js';
+import { catalog, displayTurn, setupTurn, validAlternative, F2L_SLOTS, slotLabels } from '../../../packages/core/src/cfop.js';
+import { chooseCase, TrainingRun, trainingStats } from '../../../packages/core/src/training.js';
+import { formatTime, turnsPerSecond } from '../../../packages/core/src/timer.js';
+import { CubeView } from './cube-view.js';
+import { caseDiagram, familyLabel } from './case-diagram.js';
+export { caseDiagram } from './case-diagram.js';
+const esc = (x) => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const modeHelp = { guided: 'Algorithmes visibles pendant l’exercice (sauf AUF aléatoire).', memory: 'Algorithmes masqués dès que tu es prêt. Tu peux les révéler si nécessaire.', timed: 'Algorithmes masqués dès que tu es prêt, rappel possible. Même chronométrage qu’en mode Mémoire.' };
+const families = ['F2L', 'OLL', 'PLL', '2-look OLL', '2-look PLL'];
+export class TrainingUI {
+    root;
+    hooks;
+    planner = setupPlanner(() => this.active && this.run && this.source === 'gan' && this.hooks.state() ? { run: this.run.physical, state: this.hooks.state() } : null, () => { this.run?.markReady(performance.now()); this.render(); });
+    slot = 'FR';
+    autoNext = 0;
+    cases = [];
+    family = 'PLL';
+    item = null;
+    run = null;
+    source = 'manual';
+    pool = new Set();
+    mode = 'guided';
+    reveal = false;
+    choice = 'repeat';
+    auf = false;
+    chosenAlg = '';
+    active = false;
+    view;
+    stateView = null;
+    gyroFrame = false;
+    lastLive = '';
+    setupFrame = 'white';
+    constructor(root, hooks) {
+        this.root = root;
+        this.hooks = hooks;
+        root.innerHTML = `<div class="training-top"><div><h1 id="training-title">Entraînement</h1><div class="training-case-head" id="training-case-head" hidden><strong id="training-case-name"></strong><div id="training-case-image"></div></div></div><div class="button-row"><button id="training-back" class="secondary" hidden>‹ Catalogue</button></div></div><div id="training-catalog"><div id="training-families" class="button-row" role="group" aria-label="Famille CFOP"></div><p class="hint">Choisis un cas ou coche une sélection pour les tirages aléatoires.</p><div id="training-slot-picker" hidden><label>Slot F2L <select id="training-slot">${F2L_SLOTS.map(slot => `<option value="${slot}">${slotLabels[slot]}</option>`).join('')}</select></label></div><p id="training-catalog-note" class="hint" hidden></p><div id="training-cards" class="training-cards"></div></div><div id="training-detail" hidden><div class="scramble-block training-setup"><div class="eyebrow">MÉLANGE</div><div class="scramble-line"><p id="training-scramble"></p><button id="training-new-scramble" class="icon-btn" type="button" title="Nouvel essai" aria-label="Nouvel essai"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg></button></div></div><div class="training-layout timer-layout"><div class="training-main timer-center"><div class="stage"><div id="training-cube"></div><div class="view-switch training-view-controls"><button id="training-3d" aria-pressed="true">3D</button><button id="training-2d" aria-pressed="false">2D</button><button id="training-reset" class="text-btn" title="Cube connecté : blanc dessus, vert devant pour recentrer">↺</button></div></div><div class="clock-block"><div id="training-clock" class="clock training-clock">0.00</div><div id="training-status" class="timer-status" role="status" aria-live="polite"></div><div class="timer-actions training-actions"><button id="training-manual" class="primary" hidden>Démarrer</button><button id="training-retry" class="primary">Nouvel essai</button><button id="training-cancel" class="text-btn">Annuler / échec</button></div><p class="hint" id="training-hint"></p></div><div id="training-turns" class="button-row" hidden>${FACES.flatMap(f => [f, f + "'", f + '2']).map(m => `<button class="secondary" data-training-turn="${m}">${m}</button>`).join('')}</div></div><aside class="training-rail"><section id="training-alg-widget" class="stat-widget training-algorithms training-widget"><div class="rail-head"><span>Algorithmes possibles</span><button id="training-alg-drag" class="drag-handle" aria-label="Déplacer les algorithmes" title="Déplacer les algorithmes">⠿</button><button id="training-alg-toggle" class="icon-btn" aria-label="Replier les algorithmes" aria-expanded="true">−</button></div><div id="training-alg-content"><button id="training-reveal" class="text-btn" hidden>Afficher les algorithmes</button><div id="training-alg-list"></div><label>Progression <select id="training-progress"><option value="new">À apprendre</option><option value="learning">En cours</option><option value="mastered">Maîtrisé</option></select></label><details class="training-disclosure"><summary>Ajouter mon algorithme</summary><form id="training-custom-form"><label for="training-custom" class="sr-only">Algorithme personnalisé</label><textarea id="training-custom" rows="2" placeholder="R U R’…"></textarea><button class="secondary" type="submit">Vérifier et ajouter</button></form></details></div></section><section id="training-stat-widget" class="stat-widget training-widget"><div class="rail-head"><span>Repères du cas</span><button id="training-stat-drag" class="drag-handle" aria-label="Déplacer les repères" title="Déplacer les repères">⠿</button><button id="training-stat-toggle" class="icon-btn" aria-label="Replier les repères" aria-expanded="true">−</button></div><div id="training-stat-content"><div id="training-stats" class="training-stats"></div><div class="training-stats training-live"><div><small>TPS</small><strong id="training-tps">—</strong></div><div><small>Mouvements</small><strong id="training-count">—</strong></div><div title="Quarts de tour reçus sur les deux dernières secondes"><small>TPS instantané</small><strong id="training-free-tps">—</strong></div></div><details class="training-disclosure training-history-details"><summary>Derniers essais</summary><div id="training-history"></div></details></div></section><div class="training-options"><label id="training-source-label">Mode <select id="training-source"><option value="manual">Manuel</option><option value="virtual">Virtuel</option></select></label><div class="training-exercise"><label>Exercice <select id="training-mode" aria-describedby="training-mode-help"><option value="guided">Guidé</option><option value="memory">Mémoire</option><option value="timed">Chrono</option></select></label><p id="training-mode-help" class="hint">${modeHelp.guided}</p></div><details class="training-extra"><summary>Options</summary><div class="training-extra-body"><label>Enchaînement <select id="training-next-mode"><option value="repeat">Même cas</option><option value="random">Aléatoire (sélection)</option><option value="weighted">Pondéré (sélection)</option></select></label><label class="training-check"><input id="training-auf" type="checkbox"> AUF aléatoire (OLL/PLL)</label><label id="training-frame-label">Orientation du mélange <select id="training-frame"><option value="white">Blanc dessus, vert devant</option><option value="yellow">Jaune dessus, vert devant</option></select></label><p class="hint" id="training-reference-hint">Algorithmes : jaune dessus, vert devant.</p></div></details></div></aside></div></div>`;
+        for (const id of ['alg', 'stat']) {
+            const toggle = this.$(`training-${id}-toggle`), content = this.$(`training-${id}-content`);
+            let collapsed = false;
+            const key = `khube.training.${id}.collapsed`;
+            try {
+                collapsed = localStorage.getItem(key) === 'true';
+            }
+            catch { }
+            const paint = () => { content.hidden = collapsed; toggle.textContent = collapsed ? '+' : '−'; toggle.setAttribute('aria-expanded', String(!collapsed)); toggle.setAttribute('aria-label', `${collapsed ? 'Déployer' : 'Replier'} ${id === 'alg' ? 'les algorithmes' : 'les repères'}`); };
+            toggle.onclick = () => { collapsed = !collapsed; paint(); try {
+                localStorage.setItem(key, String(collapsed));
+            }
+            catch { } };
+            paint();
+        }
+        this.view = new CubeView(this.$('training-cube'), { baseRx: -25, baseRy: 0 });
+        this.view.render(applyMove(solved(), 'z2'));
+        this.$('training-families').innerHTML = families.map(f => `<button class="secondary" data-family="${f}">${familyLabel[f]}</button>`).join('');
+        root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b)
+            return; const d = b.dataset; if (d.family) {
+            this.family = d.family;
+            this.drawCatalog();
+        } if (d.case) {
+            const c = this.cases.find(x => x.id === d.case);
+            if (c)
+                this.select(c);
+        } if (d.trainingTurn)
+            this.virtualMove(d.trainingTurn); if (d.alg !== undefined) {
+            const a = this.algorithms()[Number(d.alg)];
+            if (a && this.item && !this.running()) {
+                this.chosenAlg = a;
+                this.pref().preferred = a;
+                this.hooks.save();
+                this.drawAlgorithms();
+            }
+        } });
+        root.addEventListener('change', e => { const input = e.target; if (input.dataset.pool) {
+            input.checked ? this.pool.add(input.dataset.pool) : this.pool.delete(input.dataset.pool);
+        } });
+        this.$('training-slot').onchange = e => { this.slot = e.target.value; this.drawCatalog(); };
+        this.$('training-back').onclick = () => { this.cancel(false); this.item = null; this.run = null; this.drawCatalog(); this.showDetail(false); };
+        this.$('training-source').onchange = e => { this.cancel(false); this.source = e.target.value; this.startRun(); };
+        this.$('training-frame').onchange = e => { this.setupFrame = e.target.value; this.render(); };
+        this.$('training-mode').onchange = e => { this.mode = e.target.value; this.$('training-mode-help').textContent = modeHelp[this.mode]; this.reveal = false; this.drawAlgorithms(); };
+        this.$('training-next-mode').onchange = e => { this.choice = e.target.value; };
+        this.$('training-auf').onchange = e => { this.auf = e.target.checked; };
+        this.$('training-retry').onclick = () => { if (this.running())
+            return; this.next(); };
+        this.$('training-new-scramble').onclick = () => { if (!this.running())
+            this.next(); };
+        this.$('training-cancel').onclick = () => this.cancel(true);
+        this.$('training-manual').onclick = () => this.manual();
+        this.$('training-reveal').onclick = () => { this.reveal = !this.reveal; this.drawAlgorithms(); };
+        for (const mode of ['3d', '2d'])
+            this.$('training-' + mode).onclick = () => { this.view.setView(mode); for (const v of ['3d', '2d'])
+                this.$('training-' + v).setAttribute('aria-pressed', String(mode === v)); };
+        this.$('training-reset').onclick = () => { if (this.source === 'gan') {
+            this.hooks.recenter();
+        }
+        else
+            this.view.resetOrientation(); };
+        this.$('training-progress').onchange = e => { if (this.item) {
+            this.pref().status = e.target.value;
+            this.hooks.save();
+        } };
+        this.$('training-custom-form').onsubmit = e => { e.preventDefault(); if (this.running()) {
+            this.hooks.notice('Termine l’essai avant de modifier les algorithmes.');
+            return;
+        } const input = this.$('training-custom'); const a = input.value.trim().replace(/’/g, "'"); if (!this.item || !validAlternative(this.item, a)) {
+            this.hooks.notice('Algorithme refusé : il ne résout pas ce cas selon le critère choisi.');
+            return;
+        } const p = this.pref(); if (!this.algorithms().includes(a))
+            p.custom.push(a); p.preferred = a; this.chosenAlg = a; this.hooks.save(); input.value = ''; this.drawAlgorithms(); };
+    }
+    $(id) { return this.root.querySelector('#' + id); }
+    pref() { const id = this.item.id, p = this.hooks.data().preferences; return p[id] ?? (p[id] = { status: 'new', preferred: '', custom: [] }); }
+    algorithms() { return this.item ? [...this.item.algorithms, ...this.pref().custom.filter(a => validAlternative(this.item, a))] : []; }
+    drawCatalog() { if (!this.cases.length)
+        this.cases = catalog(); this.root.querySelectorAll('[data-family]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.family === this.family))); const data = this.hooks.data(); const note = this.$('training-catalog-note'); note.hidden = this.family !== 'F2L'; this.$('training-slot-picker').hidden = this.family !== 'F2L'; note.textContent = `${slotLabels[this.slot]} · numérotation SpeedCubeDB · variantes obtenues par rotation du cas de référence.`; this.$('training-cards').dataset.catalogFamily = this.family; this.$('training-cards').innerHTML = this.cases.filter(c => c.family === this.family && (c.family !== 'F2L' || c.slot === this.slot)).map(c => { const stat = trainingStats(data.attempts.filter(a => a.caseId === c.id)); const status = data.preferences[c.id]?.status ?? 'new'; return `<article class="training-card"><button data-case="${c.id}" class="training-card-open" aria-label="${esc(c.name)}">${caseDiagram(c)}<strong>${esc(c.name)}</strong><small>${esc(c.group)} · PB ${formatTime(stat.best)}</small></button><label class="training-pool"><input type="checkbox" data-pool="${c.id}" ${this.pool.has(c.id) ? 'checked' : ''} aria-label="Inclure ${esc(c.name)}"> ${status === 'mastered' ? 'Maîtrisé' : status === 'learning' ? 'En cours' : 'À apprendre'}</label></article>`; }).join(''); }
+    showDetail(on) { this.root.dataset.detail = String(on); this.$('training-title').textContent = on ? familyLabel[this.family] : 'Entraînement'; this.$('training-catalog').hidden = on; this.$('training-detail').hidden = !on; this.$('training-back').hidden = !on; this.$('training-case-head').hidden = !on; }
+    enter() { this.active = true; this.updateConnect(); this.drawCatalog(); this.showDetail(!!this.item); if (this.item && !this.run)
+        this.startRun(); this.updateConnect(); }
+    leave() { window.clearTimeout(this.autoNext); this.active = false; this.cancel(false); this.run = null; }
+    running() { return !!this.run && ['running', 'confirming'].includes(this.run.physical.phase); }
+    select(c) { if (this.running())
+        return; this.item = c; if (c.slot)
+        this.slot = c.slot; this.$('training-slot').value = this.slot; this.chosenAlg = this.pref().preferred || c.algorithms[0]; if (!this.algorithms().includes(this.chosenAlg))
+        this.chosenAlg = c.algorithms[0]; this.reveal = false; this.showDetail(true); this.startRun(); }
+    next() { if (!this.item)
+        return; const same = this.run; if (this.choice !== 'repeat') {
+        const pool = this.cases.filter(c => c.family === this.family && (this.pool.size === 0 ? (c.family !== 'F2L' || c.slot === this.slot) : this.pool.has(c.id)));
+        if (pool.length) {
+            this.select(chooseCase(pool, this.hooks.data().attempts, this.choice === 'weighted'));
+            return;
+        }
+    } const path = same?.resetPath(); const current = this.hooks.state(); this.startRun(); if (path && current && same && this.run && this.source === 'gan' && !this.auf && this.equal(current, same.state)) {
+        this.run.resetFrom(current, path);
+        this.render();
+    } }
+    equal(a, b) { return FACES.every(f => Array.from({ length: 9 }, (_, i) => faceColor(a, f, Math.floor(i / 3), i % 3) === faceColor(b, f, Math.floor(i / 3), i % 3)).every(Boolean)); }
+    startRun() { window.clearTimeout(this.autoNext); if (!this.item)
+        return; const item = this.item; const setup = [...item.setup]; if (this.auf && item.family !== 'F2L' && Math.random() < .75)
+        setup.push(['D', 'D2', "D'"][Math.floor(Math.random() * 3)]); this.run = new TrainingRun(item, this.source, this.hooks.state(), setup); this.run.markReady(performance.now()); this.reveal = false; this.$('training-case-name').textContent = item.name + (item.slot ? ' · ' + slotLabels[item.slot] : ''); this.$('training-case-image').setAttribute('aria-label', item.name); this.$('training-case-image').title = item.name; this.$('training-case-image').innerHTML = caseDiagram(item, applyAlg(solved(), setup)); this.$('training-progress').value = this.pref().status; this.stateView = null; this.paint(this.run.state); this.drawAlgorithms(); this.drawStats(); this.render(); this.planner.reset(); this.planner.request(); }
+    paint(s, move) { const gyro = this.source === 'gan' ? this.hooks.gyro() : null; const rendered = gyro ? s : applyMove(s, 'z2'); if (gyro)
+        this.view.setQuaternion(gyro);
+    else if (!this.stateView)
+        this.view.resetOrientation(); if (move && this.stateView && this.gyroFrame === !!gyro)
+        this.view.turn(gyro ? move : displayTurn(move), rendered);
+    else
+        this.view.render(rendered); this.stateView = s; this.gyroFrame = !!gyro; }
+    drawAlgorithms() { if (!this.item)
+        return; const hidden = (this.mode !== 'guided' || this.auf) && ['ready', 'running', 'confirming'].includes(this.run?.physical.phase ?? 'waiting') && !this.reveal; this.$('training-reveal').hidden = !((this.mode !== 'guided' || this.auf) && ['ready', 'running', 'confirming'].includes(this.run?.physical.phase ?? 'waiting')); this.$('training-reveal').textContent = this.reveal ? 'Masquer les algorithmes' : 'Afficher les algorithmes'; const aufNote = this.run && this.run.setup.length > this.item.setup.length ? `<p class="hint">AUF de départ : ${esc(displayTurn(this.run.setup.at(-1)))}. Annule cet AUF avant l’algorithme de référence, ou résous librement.</p>` : ''; this.$('training-alg-list').innerHTML = hidden ? '<p class="muted">À toi de retrouver l’algorithme.</p>' : aufNote + this.algorithms().map((a, i) => `<button type="button" class="algorithm-option" data-alg="${i}" aria-pressed="${a === this.chosenAlg}">${esc(a)}</button>`).join(''); }
+    drawStats() { if (!this.item)
+        return; const list = this.hooks.data().attempts.filter(a => a.caseId === this.item.id), s = trainingStats(list); this.$('training-stats').innerHTML = [['PB', formatTime(s.best)], ['ao5', formatTime(s.ao5)], ['ao12', formatTime(s.ao12)], ['Essais', s.count], ['Réussite', s.rate === null ? '—' : Math.round(s.rate * 100) + ' %']].map(([n, v]) => `<div><small>${n}</small><strong>${v}</strong></div>`).join(''); this.$('training-history').innerHTML = list.slice(-10).reverse().map(a => `<div class="training-attempt"><strong>${a.success ? (a.timeEstimated && a.timeMs !== null ? '≈ ' : '') + formatTime(a.timeMs) : 'Échec'}</strong><small>${a.timeEstimated ? 'Temps estimé · hors PB / moyennes · ' : ''}${a.source === 'gan' ? 'GAN' : a.source === 'manual' ? 'Manuel · non vérifié' : 'Virtuel'}${a.reactionMs !== null ? ' · réaction ' + formatTime(a.reactionMs) : ''}${a.timeMs !== null && a.moves.length ? ' · ' + (turnsPerSecond(a.moves.length, a.timeMs)?.toFixed(2) ?? '—') + ' TPS' : ''}</small></div>`).join('') || '<p class="muted">Aucun essai enregistré.</p>'; }
+    updateConnect() { const connected = this.hooks.connected() || !!this.hooks.state(); this.$('training-source-label').hidden = connected; if (this.hooks.state() && this.source !== 'gan') {
+        if (this.running())
+            this.cancel(false);
+        this.source = 'gan';
+        if (this.active && this.item)
+            this.startRun();
+    }
+    else if (!connected && this.source === 'gan') {
+        this.source = 'manual';
+        this.$('training-source').value = 'manual';
+        if (this.active && this.item)
+            this.startRun();
+    } }
+    disconnected() { if (this.source === 'gan') {
+        this.cancel(false);
+        this.run = null;
+        this.updateConnect();
+    } }
+    render() { const r = this.run; if (!r)
+        return; const phase = r.physical.phase; this.$('training-detail').dataset.phase = phase; this.$('training-detail').dataset.mode = r.source; this.$('training-detail').dataset.focus = String(r.source === 'gan' && ['ready', 'running', 'confirming'].includes(phase)); this.$('training-status').textContent = r.source === 'gan' && !this.hooks.state() ? 'Connecte ton cube et attends la synchronisation.' : ({ waiting: r.physical.reason || 'Calcul de la mise en position…', guiding: 'Suis le mouvement en surbrillance.', ready: 'Prêt — commence quand tu veux !', running: 'Exécution en cours', confirming: 'Vérification du cas…', finished: r.physical.timeEstimated ? (r.physical.timeMs === 0 ? 'Terminé · temps non mesurable' : 'Terminé · temps estimé (hors PB)') : 'Terminé !', interrupted: r.physical.reason })[phase]; const frame = r.source === 'gan' ? this.setupFrame : 'yellow'; const frameLabel = this.$('training-frame-label'); frameLabel.hidden = r.source !== 'gan' || !['waiting', 'guiding', 'interrupted'].includes(phase); this.$('training-frame').value = this.setupFrame; this.$('training-reference-hint').textContent = r.source === 'gan' && ['waiting', 'guiding'].includes(phase) ? `Mélange : ${frame === 'white' ? 'blanc' : 'jaune'} dessus · vert devant. Algos : jaune dessus.` : 'Algorithmes : jaune dessus, vert devant.'; const moves = phase === 'guiding' ? r.physical.pending : r.setup; this.$('training-scramble').innerHTML = moves.map((m, i) => i === 0 && phase === 'guiding' ? `<strong class="next-turn">${esc(setupTurn(m, frame))}</strong>` : esc(setupTurn(m, frame))).join(' '); if (phase === 'ready' && r.source === 'gan' && frame === 'white')
+        this.$('training-status').textContent = 'Prêt — commence quand tu veux ! Jaune dessus, vert devant.'; this.$('training-manual').hidden = r.source !== 'manual'; this.$('training-manual').textContent = phase === 'running' ? 'Arrêter' : 'Démarrer'; this.$('training-manual').disabled = !['ready', 'running'].includes(phase); this.$('training-retry').disabled = this.running(); this.$('training-new-scramble').disabled = this.running(); this.$('training-hint').textContent = r.source === 'manual' ? 'Espace pour démarrer / arrêter' : r.source === 'virtual' ? 'U R F D L B · Maj pour inverse · Alt pour double' : ''; this.$('training-source').disabled = this.running() || this.hooks.connected(); this.$('training-turns').hidden = r.source !== 'virtual'; this.$('training-cancel').hidden = ['finished', 'interrupted'].includes(phase); this.$('training-clock').classList.toggle('training-ready', phase === 'ready'); this.drawAlgorithms(); this.tick(performance.now()); }
+    save(success) { const r = this.run; if (!r || r.recorded)
+        return; r.recorded = true; const a = { id: crypto.randomUUID?.() ?? String(Date.now()) + Math.random(), caseId: r.item.id, algorithm: this.chosenAlg, date: new Date().toISOString(), timeMs: success && !(r.physical.timeEstimated && r.physical.timeMs === 0) ? r.physical.timeMs : null, reactionMs: r.reactionMs, moves: r.physical.moves.map(m => ({ ...m })), success, source: r.source, verified: success && r.source !== 'manual', ...(r.physical.timeEstimated && success ? { timeEstimated: true } : {}), setup: [...r.setup] }; this.hooks.data().attempts.push(a); this.hooks.save(); this.drawStats(); if (success) {
+        window.clearTimeout(this.autoNext);
+        this.autoNext = window.setTimeout(() => { if (this.active && this.run === r && r.physical.phase === 'finished')
+            this.next(); }, 850);
+    } }
+    cancel(record) { window.clearTimeout(this.autoNext); if (!this.run)
+        return; if (record && ['ready', 'running', 'confirming'].includes(this.run.physical.phase))
+        this.save(false); if (this.run.source === 'manual' && this.run.manualStart !== null && this.run.manualEnd === null)
+        this.run.manualEnd = performance.now(); this.run.physical.lost('Tentative annulée'); this.render(); }
+    manual() { if (!this.run || this.source !== 'manual' || !['ready', 'running'].includes(this.run.physical.phase))
+        return; this.run.manualToggle(performance.now()); if (this.run.physical.phase === 'finished')
+        this.save(true); this.render(); }
+    virtualMove(move) { if (!this.run || this.source !== 'virtual' || !['ready', 'running'].includes(this.run.physical.phase))
+        return; const m = displayTurn(move); this.run.virtualTurn(m, performance.now()); this.paint(this.run.state, m); if (this.run.physical.phase === 'finished')
+        this.save(true); this.render(); }
+    key(e) { if (!this.active || !this.run || e.repeat || e.ctrlKey || e.metaKey || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement)
+        return; if (e.code === 'Space' && this.source === 'manual' && !(e.target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        this.manual();
+    }
+    else if (this.source === 'virtual' && /^[urfdlb]$/i.test(e.key)) {
+        e.preventDefault();
+        this.virtualMove(e.key.toUpperCase() + (e.altKey ? '2' : e.shiftKey ? "'" : ''));
+    } }
+    state(s) { this.updateConnect(); if (!this.active || !this.run || this.source !== 'gan')
+        return; this.run.sync(s, performance.now()); this.paint(s); if (this.run.physical.phase === 'finished')
+        this.save(true);
+    else if (this.run.physical.phase === 'interrupted')
+        this.save(false); this.render(); this.planner.request(); }
+    move(m, s, device, arrival) { if (!this.active || !this.run || this.source !== 'gan')
+        return; this.run.turn(m, s, device, arrival); this.paint(s, m); if (this.run.physical.phase === 'interrupted')
+        this.save(false); this.render(); this.planner.request(); }
+    gyro(q) { if (this.active && this.run && this.source === 'gan') {
+        if (!this.gyroFrame) {
+            this.paint(this.run.state);
+            return;
+        }
+        this.view.setQuaternion(q);
+    } }
+    lost(reason) { this.updateConnect(); if (!this.active || !this.run || this.source !== 'gan')
+        return; if (!this.run.physical.recoverSetup()) {
+        this.run.physical.lost(reason);
+        if (this.run.physical.phase === 'interrupted')
+            this.save(false);
+    } this.render(); }
+    tick(now) { if (!this.active || !this.run)
+        return; const free = this.hooks.freeRate(now); if (this.$('training-free-tps').textContent !== free)
+        this.$('training-free-tps').textContent = free; const r = this.run; if (r.physical.phase === 'confirming') {
+        r.physical.checkTimeout(now);
+        if (r.physical.phase === 'interrupted') {
+            this.save(false);
+            this.render();
+            return;
+        }
+    } const elapsed = r.elapsed(now), phase = r.physical.phase, count = r.physical.moves.length; const live = r.source !== 'manual' && ['running', 'confirming', 'finished'].includes(phase); const tps = live ? turnsPerSecond(count, elapsed) : null; const values = [tps === null ? '—' : tps.toFixed(2), live ? String(count) : '—']; const key = values.join('|'); if (key !== this.lastLive) {
+        this.lastLive = key;
+        this.$('training-tps').textContent = values[0];
+        this.$('training-count').textContent = values[1];
+    } const value = formatTime(elapsed); this.$('training-clock').classList.toggle('estimated-time', r.physical.timeEstimated); updateClock(this.$('training-clock'), value); }
+}
+//# sourceMappingURL=training-ui.js.map
