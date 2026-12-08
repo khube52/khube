@@ -221,3 +221,11 @@
 - Reuse the record celebration's particle renderer and timed notification with a separate title and no PB sound. Keep the preset's own music independent.
 - Explicit deletion of a secret preset removes its unlock flag; deletion of a session does not. Recreating the matching session restores the default preset and triggers discovery again. Existing active appearance is retained after deletion.
 - Migrate only the former mogbang default amber/brown pair to violet/#241333; preserve customized colors, wallpaper and music.
+
+## v0.4.11
+- Keep existing saved appearances; update default and reset values only. Wallpaper blur is an integer percent, mapped to 0–24 CSS pixels; absent values migrate to zero. Retain the existing contrast correction for displayed custom accents.
+- Center every nonzero CFOP caption over its proportional bar segment; stagger colliding captions using measured widths and ResizeObserver. Preserve distinct zero-duration/skip annotations.
+- Keep the existing CSS 3D geometry and mathematical state model; round stickers and match static and animated materials. Use the scene as the stable pointer target, track one pointer and release on cancellation/lost capture. No Acubemy assets are copied.
+
+## v0.4.12
+Restore the original cube facelet material, with a 3.6 px gap and matching 1.8 px inset in static and animated geometry. Keep pointer capture improvements. Reserve symmetric scrollbar gutters and scope the content grid to the active page. Chromium verifies all seven tabs, including navigation after opening a training case, at three desktop sizes.

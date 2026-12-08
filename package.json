@@ -1,6 +1,6 @@
 {
   "name": "khube",
-  "version": "0.4.10",
+  "version": "0.4.12",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -37,7 +37,8 @@
     "test:widget-layout": "python tests/widget_layout_browser_test.py",
     "test:algorithm-preview": "python tests/algorithm_preview_browser_test.py",
     "test:presets": "python tests/presets_browser_test.py",
-    "test:secret-discovery": "python tests/secret_discovery_browser_test.py"
+    "test:secret-discovery": "python tests/secret_discovery_browser_test.py",
+    "test:appearance-cfop-orbit": "python tests/appearance_cfop_orbit_browser_test.py"
   },
   "devDependencies": {
     "typescript": "~5.8.3",

@@ -23,3 +23,11 @@ v0.4.10 — local verification
 - npm test: 125 passed, 0 failed (build and TypeScript checks included).
 - python tests/secret_discovery_browser_test.py: passed; discovery notification and 72 particles, auto-dismissal, one preset music play call and no PB oscillator calls, repeated activation without discovery, deletion and rediscovery, bottom-left geometry on 1920x900, 1366x650 and 1024x600 with unchanged cube center.
 - Browser used small media fixtures and a simulated store because local HTTP navigation is blocked in this environment. Actual audio playback, hardware, live deployment and mobile UI remain unverified in this release.
+
+v0.4.11 — local verification
+- npm test: 126 passed, 0 failed.
+- test:appearance-cfop-orbit: Chromium passed; default picker values, blur save/reset/reapply, repeated real mouse drags before and after face turn, CFOP short OLL segment (7.125 px) centered with 0 px error; other caption centers within 0.008 px.
+- test:render: Chromium synthetic turns, burst/gyro updates, flat mode and motion disabled passed; rAF cadence 59.53 Hz, not a physical GPU FPS guarantee.
+- The full hardware GAN and hosted deployment are not verified; browser app test substitutes small secret media fixtures and simulated IndexedDB.
+
+v0.4.12 — npm test: 126 passed; navigation_geometry_browser_test.py: passed at 1366x650, 1440x900, 1024x600. Header and session center unchanged; original sticker radius, gap and plastic color checked. Hardware and hosted deployment not yet verified.

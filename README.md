@@ -293,3 +293,13 @@ Crée une session `Rzizi`, `AD` ou `mogbang` pour activer le preset secret corre
 - Suppression des presets secrets depuis les réglages, avec confirmation : retire le preset et son déblocage, sans supprimer les sessions ni leurs temps. L'apparence active n'est pas réinitialisée ; la prochaine création d'une session du même nom permet de retrouver le preset par défaut.
 - mogbang : palette Violet, panneaux #241333. Migration des anciens réglages ambre/brun par défaut, sans écraser les couleurs personnalisées.
 - Publication : `git add .`, `git commit -m "Update Khube to v0.4.10"`, `git push origin master` (si master est la branche principale). Source Pages : GitHub Actions. Les médias intégrés au build sont publiquement accessibles ; publier seulement les ressources pour lesquelles on dispose des autorisations nécessaires.
+
+### v0.4.11 — Apparence et cube 3D
+- Nouveau réglage par défaut : fond Papier, palette personnalisée rouge RGB (255, 0, 0), polices interface et chrono monospace. Le thème sombre est conservé. La correction de contraste adapte l'accent affiché ; la couleur enregistrée est exactement #ff0000. Les réglages existants sont conservés ; Réinitialiser l'apparence applique les nouveaux paramètres.
+- Réglages → Flou du fond d’écran : 0–100 %, correspondant à un rayon de 0–24 px, enregistré dans les presets. Le flou ne touche pas les éléments de l'interface.
+- Les libellés CFOP restent centrés sur leur segment ; ils sont décalés verticalement en cas de collision. Les étapes sans durée restent séparées, avec les mentions SKIP conservées.
+- Cube 3D : stickers plus arrondis, ombrage subtil et plastique sombre, y compris pendant les mouvements. Inspiration visuelle : capture publique d'Acubemy (https://acubemy.com/feature_3.png), sans réutilisation de leur modèle ni de leurs ressources. Capture du pointeur stabilisée pour l'orientation à la souris.
+
+### v0.4.12 — Cube et navigation
+- Retour aux stickers à coins légèrement arrondis (4 px), joints 3,6 px et plastique #151716 ; capture du pointeur conservée.
+- Centrage stable des onglets sur ordinateur : gouttières symétriques et grilles indépendantes de l'état du catalogue d'entraînement.

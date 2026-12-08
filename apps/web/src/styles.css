@@ -830,7 +830,7 @@ html[data-panel-motion=off] .pb-confetti i{animation:none!important;transform:tr
  #page-training[data-detail=true] #training-stat-widget:has(#training-stat-toggle[aria-expanded=false]) .widget-resize{display:none}
 }
 @media(max-width:720px){.header-nav{max-width:100%;overflow-x:auto;scrollbar-width:none}.header-nav::-webkit-scrollbar{display:none}.solve-complete-feedback{bottom:calc(80px + env(safe-area-inset-bottom,0px))}}
-.chrono-cfop-segment[data-short=true] small,.chrono-cfop-segment[data-short=true] strong{visibility:hidden}
+
 #page-training .algorithm-option:has(.algorithm-star){grid-template-columns:16px minmax(0,1fr) 22px}
 #page-training .algorithm-option .algorithm-play{position:static;transform:none;justify-self:center;line-height:1}
 
@@ -848,3 +848,26 @@ html[data-panel-motion=off] .pb-confetti i{animation:none!important;transform:tr
 }
 @media(max-width:899px){#page-training[data-detail=true] .training-case-corner{align-self:flex-start;margin-left:0;margin-right:auto}}
 .shell.practice-focus .training-case-corner{visibility:hidden!important;pointer-events:none!important}
+
+/* 0.4.11 — wallpaper blur and robust orbit hit surface. */
+body:after{filter:blur(var(--wallpaper-blur,0px));inset:calc(-1 * var(--wallpaper-blur,0px) * 2)}
+.cube-scene{touch-action:none;user-select:none;-webkit-user-select:none;isolation:isolate}
+.cube-scene .cube-object,.cube-scene .cube-object *{pointer-events:none}
+.chrono-cfop-aligned{--caption-lanes:1;align-items:stretch;padding-top:calc(30px * var(--caption-lanes));gap:1px}
+.chrono-cfop-segment{display:block;position:relative;overflow:visible;min-width:0}
+.chrono-cfop-caption{position:absolute;bottom:calc(10px + 30px * var(--caption-lane,0));left:50%;transform:translateX(-50%);width:max-content;display:grid;gap:1px;line-height:1.15;text-align:center}
+.chrono-cfop-caption small,.chrono-cfop-caption strong{overflow:visible;text-overflow:clip}
+
+html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
+
+/* 0.4.12 — original facelets, slightly wider dark joints; stable desktop navigation. */
+.cube-face{background:#151716;gap:3.6px;padding:1.8px}
+.turn-cubie-face{background:#151716;padding:1.8px}
+@media(min-width:900px){
+ html{scrollbar-gutter:stable both-edges}
+ .shell:not([data-page=timer]):not([data-page=training]),.shell[data-page=training]:not(:has(#page-training[data-detail=true])){grid-template-columns:minmax(0,1fr)!important}
+ .shell:not([data-page=timer]):not([data-page=training]) main,.shell[data-page=training]:not(:has(#page-training[data-detail=true])) main{grid-column:1!important;min-width:0}
+ .shell:not([data-page=timer]):not([data-page=training]) header,.shell[data-page=training]:not(:has(#page-training[data-detail=true])) header{width:100%!important;margin-inline:0!important}
+ .shell header .head-session{margin-left:0;justify-self:center;max-width:100%;min-width:0}
+ .shell header .head-session select{max-width:min(25vw,220px);min-width:0}
+}
