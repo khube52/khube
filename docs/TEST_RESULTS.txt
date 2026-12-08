@@ -16,3 +16,10 @@ Recovered first and last training timestamps: estimated success saved, exact PB 
 Warmup idle debounce, wrong face/direction, exact target, CFOP duration labels and replay seek passed.
 Mastery persistence, separate selection, preview controls, solved PLL, unchanged training cube and modal close passed.
 Physical GAN, real IndexedDB persistence and hosted Pages not tested.
+
+v0.4.8: 123/123 Node unit tests passed (including secrets, audio schema and achievement thresholds); Chromium synthetic GAN passed on final build; mobile seven-tab layout passed at 360x740, 390x844, 412x915, 768x1024; existing preset integration passed; new secret/music/sound/auto-hide/achievement/resize browser test passed before adding the reload scenario. Real GAN, audible audio and remote Pages deployment not verified. Full training suite was launched but did not complete within the test time limit.
+
+v0.4.10 — local verification
+- npm test: 125 passed, 0 failed (build and TypeScript checks included).
+- python tests/secret_discovery_browser_test.py: passed; discovery notification and 72 particles, auto-dismissal, one preset music play call and no PB oscillator calls, repeated activation without discovery, deletion and rediscovery, bottom-left geometry on 1920x900, 1366x650 and 1024x600 with unchanged cube center.
+- Browser used small media fixtures and a simulated store because local HTTP navigation is blocked in this environment. Actual audio playback, hardware, live deployment and mobile UI remain unverified in this release.

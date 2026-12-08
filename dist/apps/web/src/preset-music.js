@@ -1,9 +1,28 @@
 // Original, locally synthesized melody. No audio assets or network dependencies.
 let playing = null;
-export function stopPresetMusic() { const previous = playing; playing = null; if (previous)
+let track = null;
+export function stopPresetMusic() { if (track) {
+    track.pause();
+    track.removeAttribute('src');
+    track = null;
+} const previous = playing; playing = null; if (previous)
     void previous.close().catch(() => { }); }
-export function playPresetMusic() {
+export function playPresetMusic(music = '', fallback = true) {
     stopPresetMusic();
+    if (music) {
+        try {
+            const player = new Audio(music);
+            track = player;
+            player.volume = .45;
+            void player.play().catch(() => { });
+            player.onended = () => { if (track === player)
+                stopPresetMusic(); };
+        }
+        catch { }
+        return;
+    }
+    if (!fallback)
+        return;
     try {
         const ctx = new AudioContext();
         playing = ctx;

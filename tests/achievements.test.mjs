@@ -1,0 +1,23 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {achievements} from '../dist/packages/core/src/achievements.js';
+import {secretForName,secretPreset} from '../dist/apps/web/src/secret-presets.js';
+import {defaults,validateSnapshot} from '../dist/packages/storage/src/db.js';
+const solve=(timeMs,penalty='none',date='2026-01-01T00:00:00Z')=>({timeMs,penalty,date});
+test('achievements respect strict thresholds, penalties and DNF',()=>{let a=achievements([solve(14000,'+2'),solve(1000,'DNF'),solve(0)]);assert.equal(a.find(x=>x.id==='sub20').unlocked,true);assert.equal(a.find(x=>x.id==='sub15').unlocked,false);assert.equal(a.find(x=>x.id==='sub5').unlocked,false);assert.equal(achievements([solve(15000)]).find(x=>x.id==='sub15').unlocked,false);});
+test('three easter egg names, case insensitive, persist with custom audio',()=>{const s=defaults();for(const name of ['Rzizi','AD','mogbang']){const id=secretForName(name);assert.equal(id,name.toLowerCase());const p=secretPreset(id);p.music='data:audio/wav;base64,AAAA';p.sounds={pb:'data:audio/wav;base64,AAAA',completion:'data:audio/wav;base64,BBBB'};s.settings.presets.push(p);s.settings.unlocked.push(id);}const result=validateSnapshot(s);assert.deepEqual(result.settings.presets,s.settings.presets);assert.deepEqual(result.settings.unlocked,['rzizi','ad','mogbang']);assert.equal(secretForName('AD test'),undefined);});
+test('invalid audio rejected in presets and active settings',()=>{const s=defaults();s.settings.sounds={pb:'https://example.com/song.mp3',completion:''};assert.throws(()=>validateSnapshot(s),/Audio invalide/);});
+
+test('mogbang uses violet and migrates only former default colors',async()=>{
+ const {migrateMogbang}=await import('../dist/apps/web/src/secret-presets.js');
+ const s=defaults();const p=secretPreset('mogbang');assert.equal(p.appearance.palette,'violet');assert.equal(p.appearance.panelColor,'#241333');
+ p.appearance={...p.appearance,palette:'amber',panelColor:'#402a19'};s.settings.presets=[p];s.settings.appearance={...p.appearance};
+ assert.equal(migrateMogbang(s.settings),true);assert.equal(p.appearance.palette,'violet');assert.equal(s.settings.appearance.panelColor,'#241333');
+ p.appearance={...p.appearance,palette:'amber',panelColor:'#123456'};assert.equal(migrateMogbang(s.settings),false);assert.equal(p.appearance.panelColor,'#123456');
+});
+test('secret deletion removes its unlock, preserves sessions and allows rediscovery',async()=>{
+ const {removeAppearancePreset}=await import('../dist/apps/web/src/secret-presets.js');
+ const s=defaults();s.settings.presets=[secretPreset('aurora'),secretPreset('mogbang')];s.settings.unlocked=['aurora','mogbang'];
+ assert.equal(removeAppearancePreset(s.settings,'secret-mogbang'),true);assert.deepEqual(s.settings.unlocked,['aurora']);assert.equal(s.settings.presets.length,1);assert.equal(s.sessions.length,1);
+ assert.equal(removeAppearancePreset(s.settings,'secret-mogbang'),false);s.settings.presets.push(secretPreset('mogbang'));s.settings.unlocked.push('mogbang');assert.equal(validateSnapshot(s).settings.presets[1].appearance.palette,'violet');
+});

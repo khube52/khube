@@ -49,7 +49,7 @@ with sync_playwright() as p:
         assert abs(page.locator('#clock').evaluate('e=>e.getBoundingClientRect().x+e.getBoundingClientRect().width/2')-683)<1.1
     page.locator('[data-nav=settings]').click();page.locator('#reset-panel-positions').click();page.locator('[data-nav=timer]').click();page.wait_for_timeout(80);assert page.locator('.sized-widget').count()==0
     print('Resize, collapse/reopen and reset passed.',flush=True)
-    assert page.locator('.header-nav button').count()==6
+    assert page.locator('.header-nav button').count()==7
     for handle,panel,dx,dy in [('#metrics-drag','#metrics-widget',-220,35),('#recent-drag','#recent-widget',-330,-65)]:
         handle_box=page.locator(handle).bounding_box();before=page.locator(panel).bounding_box()
         x=handle_box['x']+handle_box['width']/2;y=handle_box['y']+handle_box['height']/2

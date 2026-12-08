@@ -16,12 +16,12 @@ with sync_playwright() as p:
     page.locator('#focus-toggle').click()
     for w,h in [(360,740),(390,844),(412,915),(768,1024)]:
         page.set_viewport_size({'width':w,'height':h})
-        for name in ['timer','training','history','stats','cube','settings']:
+        for name in ['timer','training','history','stats','cube','achievements','settings']:
             page.locator('[data-nav='+name+']').tap();expect(page.locator('#page-'+name)).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,h,name,page.evaluate('document.documentElement.scrollWidth'))
-            assert page.locator('.header-nav button').count()==6
+            assert page.locator('.header-nav button').count()==7
             assert page.locator('.header-nav button').evaluate_all('(buttons)=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})'),(w,h,name)
         page.locator('[data-nav=training]').tap();page.locator('.training-card-open').first.tap();expect(page.locator('#training-detail')).to_be_visible();assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,h,'detail',page.evaluate('document.documentElement.scrollWidth'));page.locator('#training-back').tap()
-        print(f'{w}x{h}: six tabs and training detail fit horizontally',flush=True)
+        print(f'{w}x{h}: seven tabs and training detail fit horizontally',flush=True)
     assert not errors,errors
     browser.close()

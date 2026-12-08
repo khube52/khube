@@ -1,6 +1,6 @@
 import { interfaceMotion } from './panels.js';
 // Animate real elements before applying the existing focus layout. Keep the cube and clock fixed.
-const targets = '.header-nav,.head-session,.scramble-block,.view-switch,.training-view-controls,.timer-status,#training-status,.timer-actions,.training-actions,#timer-hint,.training-top,.training-options,#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#live-hint,#last-line,#metrics-widget .metric-card:not(:has(#live-tps,#free-tps)),.training-live>div:not(:has(#training-tps,#training-free-tps)),#rail-toggle,#training-stat-toggle,#notice';
+const targets = '.header-nav,.head-session,.scramble-block,.view-switch,.training-view-controls,.timer-status,#training-status,.timer-actions,.training-actions,#timer-hint,.training-top,.training-case-corner,.training-options,#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#live-hint,#last-line,#metrics-widget .metric-card:not(:has(#live-tps,#free-tps)),.training-live>div:not(:has(#training-tps,#training-free-tps)),#rail-toggle,#training-stat-toggle,#notice';
 const states = new WeakMap();
 export function setFocusMotion(shell, active) {
     const previous = states.get(shell);

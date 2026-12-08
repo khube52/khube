@@ -283,3 +283,13 @@ Les poignées latérales et inférieures modifient une seule dimension ; la poig
 - Un premier preset secret peut être débloqué par le nom d'une session. Le déblocage est stocké dans la sauvegarde, indépendamment de la session ; une courte mélodie originale est jouée au déblocage et à l'application, avec bouton d'arrêt. Le nom déclencheur est documenté dans DECISIONS.md (spoiler).
 - Les détails de l'historique se déplient en 280 ms si les animations d'interface sont activées. Le workflow Pages existant est conservé.
 - `npm test` : 120 tests ; `npm run test:presets`, `npm run test:training`, `npm run test:training-estimate` et `npm run test:guide-replay` vérifient les principaux parcours dans Chromium avec données et GAN simulés.
+
+### v0.4.8 — Presets, musique et succès
+Crée une session `Rzizi`, `AD` ou `mogbang` pour activer le preset secret correspondant. Dans Réglages → Presets d’apparence, utilise **Choisir musique** (8 Mio maximum, audio compatible navigateur) puis **Appliquer** pour écouter le fichier. Modifie l’apparence et les sons dans Réglages, puis **Actualiser** sur le preset secret pour conserver les choix. Une prochaine session portant le même nom réactive ces réglages et la musique. Supprimer la session ne supprime pas le preset. **Couper la musique** arrête la piste. Aucun morceau tiers n’est fourni. Les sons PB/fin de solve sont importables séparément (1 Mio, 15 s maximum) et inclus dans les presets nommés et l’export JSON. Les succès sont calculés à partir des résolutions conservées, pénalités comprises, DNF exclus. Les réglages de taille des panneaux restent communs à tous les cas et locaux à l’appareil.
+
+### v0.4.10 — Easter eggs et position du cas
+- Aperçu du cas ancré en bas à gauche (12 px du bord sur ordinateur), sous la fenêtre d'algorithmes par défaut ; masqué en focus.
+- Premier déblocage d'un preset secret : confettis et notification temporaire (4 s), sans effet sonore PB. La musique du preset reste jouée normalement.
+- Suppression des presets secrets depuis les réglages, avec confirmation : retire le preset et son déblocage, sans supprimer les sessions ni leurs temps. L'apparence active n'est pas réinitialisée ; la prochaine création d'une session du même nom permet de retrouver le preset par défaut.
+- mogbang : palette Violet, panneaux #241333. Migration des anciens réglages ambre/brun par défaut, sans écraser les couleurs personnalisées.
+- Publication : `git add .`, `git commit -m "Update Khube to v0.4.10"`, `git push origin master` (si master est la branche principale). Source Pages : GitHub Actions. Les médias intégrés au build sont publiquement accessibles ; publier seulement les ressources pour lesquelles on dispose des autorisations nécessaires.
