@@ -1,3 +1,6 @@
+
+    
+  
 name: Build and publish Khûbe
 on:
   push:
@@ -31,17 +34,18 @@ jobs:
           path: dist/
           include-hidden-files: true
           if-no-files-found: error
+      - name: Upload GitHub Pages artifact
+        if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/
+          retention-days: 7
   publish:
     needs: build
     if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -52,10 +56,23 @@ jobs:
         env:
           OUTPUT: ${{ runner.temp }}/khube-output
         run: bash scripts/publish-dist.sh
+  deploy:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v4
-        with:
-          path: ${{ runner.temp }}/khube-output
+      # Mitigate delayed artifact visibility in the Pages deployment service.
+      # See https://github.com/actions/deploy-pages/issues/451
+      - name: Wait for Pages artifact visibility
+        run: sleep 60
       - name: Deploy GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+
