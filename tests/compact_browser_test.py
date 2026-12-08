@@ -31,16 +31,25 @@ with sync_playwright() as p:
     browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH','/usr/bin/chromium'),args=['--no-sandbox'])
     context=browser.new_context(viewport={'width':1366,'height':650},reduced_motion='reduce')
     page=context.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
-    page.set_content('<style>'+ (ROOT/'styles.css').read_text(encoding='utf-8')+'</style><div id="app"></div>');page.evaluate('async url => {const m=await import(url); await m.mount(document.getElementById("app"));}',module(ROOT/'apps/web/src/app.js'));page.evaluate('document.getElementById("notice").textContent=""');expect(page.locator('#scramble-kind')).to_contain_text('non WCA');expect(page.locator('html')).to_have_attribute('data-theme','dark');expect(page.locator('html')).to_have_attribute('data-panel-motion','off')
+    page.set_content('<style>'+ (ROOT/'styles.css').read_text(encoding='utf-8')+'</style><div id="app"></div>');page.evaluate('async url => {const m=await import(url); await m.mount(document.getElementById("app"));}',module(ROOT/'apps/web/src/app.js'));page.evaluate('document.getElementById("notice").textContent=""');expect(page.locator('#scramble-kind')).to_contain_text('non WCA');expect(page.locator('html')).to_have_attribute('data-theme','dark');expect(page.locator('html')).to_have_attribute('data-panel-motion','on')
     page.locator("#focus-toggle").click()
     for w,h in [(1920,900),(1366,650),(1280,600),(1024,600),(1440,760)]:fit(page,w,h)
     page.set_viewport_size({'width':1366,'height':650});page.wait_for_timeout(150)
-    for b,el,prop in [('#nav-toggle','.sidebar nav','width'),('#rail-toggle','#rail-content','height'),('#recent-toggle','#recent-content','height')]:
+    page.locator('[data-nav=settings]').click();page.locator('#panel-motion').select_option('off');page.locator('[data-nav=timer]').click()
+    for b,el,prop in [('#rail-toggle','#rail-content','height'),('#recent-toggle','#recent-content','height')]:
         for action in ['close','open']:print(b,action,verify(sample(page,b,el,prop),1366,False),'intermediate frames',flush=True)
-    page.locator('#nav-toggle').click();page.wait_for_timeout(250)
-    assert page.locator('.sidebar nav').evaluate("el=>el.getBoundingClientRect().width") <= 43
-    assert page.locator('.sidebar nav button span').evaluate_all("els=>els.every(e=>getComputedStyle(e).visibility==='hidden')")
-    page.locator('#nav-toggle').click();page.wait_for_timeout(250)
+    # Resize both panels, collapse/reopen without losing dimensions, and reset.
+    for panel,toggle in [('#metrics-widget','#rail-toggle'),('#recent-widget','#recent-toggle')]:
+        grip=page.locator(panel+' .widget-resize:not(.widget-resize-x):not(.widget-resize-y)');before=page.locator(panel).bounding_box();grip.focus();page.keyboard.press('ArrowRight');page.keyboard.press('ArrowRight');page.keyboard.press('ArrowDown');page.wait_for_timeout(100)
+        resized=page.locator(panel).bounding_box();assert resized['width']>=before['width']+15,(before,resized)
+        grip_box=grip.bounding_box();x=grip_box['x']+grip_box['width']/2;y=grip_box['y']+grip_box['height']/2
+        page.mouse.move(x,y);page.mouse.down();page.mouse.move(x-35,y-30,steps=6);page.mouse.up();page.wait_for_timeout(80)
+        mouse_size=page.locator(panel).bounding_box();assert mouse_size['width']<resized['width']-15 or mouse_size['width']<=181,(resized,mouse_size);resized=mouse_size
+        page.locator(toggle).click();page.wait_for_timeout(50);assert page.locator(panel).bounding_box()['height']<resized['height'];page.locator(toggle).click();page.wait_for_timeout(50);assert abs(page.locator(panel).bounding_box()['height']-resized['height'])<2
+        assert abs(page.locator('#clock').evaluate('e=>e.getBoundingClientRect().x+e.getBoundingClientRect().width/2')-683)<1.1
+    page.locator('[data-nav=settings]').click();page.locator('#reset-panel-positions').click();page.locator('[data-nav=timer]').click();page.wait_for_timeout(80);assert page.locator('.sized-widget').count()==0
+    print('Resize, collapse/reopen and reset passed.',flush=True)
+    assert page.locator('.header-nav button').count()==6
     for handle,panel,dx,dy in [('#metrics-drag','#metrics-widget',-220,35),('#recent-drag','#recent-widget',-330,-65)]:
         handle_box=page.locator(handle).bounding_box();before=page.locator(panel).bounding_box()
         x=handle_box['x']+handle_box['width']/2;y=handle_box['y']+handle_box['height']/2

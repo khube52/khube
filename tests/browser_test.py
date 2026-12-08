@@ -20,7 +20,7 @@ try:
         def center(selector):
             b=page.locator(selector).bounding_box();return b['x']+b['width']/2
         for _ in range(2):
-            page.locator('#nav-toggle').click();page.wait_for_timeout(600)
+            page.wait_for_timeout(600)
             assert abs(center('#cube-main')-683)<1 and abs(center('#clock')-683)<1
         page.locator('#rail-toggle').click();expect(page.locator('#rail-content')).to_have_attribute('aria-hidden','true');page.wait_for_timeout(600)
         assert abs(center('#cube-main')-683)<1 and abs(center('#clock')-683)<1

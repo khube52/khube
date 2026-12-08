@@ -1,6 +1,6 @@
 {
   "name": "khube",
-  "version": "0.4.0",
+  "version": "0.4.7",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -29,7 +29,14 @@
     "test:focus-feedback": "python tests/focus_feedback_browser_test.py",
     "test:training-estimate": "python tests/training_estimate_browser_test.py",
     "test:gatt-queue": "python tests/gatt_queue_browser_test.py",
-    "test:mobile": "python tests/mobile_browser_test.py"
+    "test:mobile": "python tests/mobile_browser_test.py",
+    "test:reset-focus": "python tests/reset_focus_browser_test.py",
+    "test:guide-replay": "python tests/guide_replay_browser_test.py",
+    "test:appearance": "python tests/appearance_browser_test.py",
+    "test:focus-motion": "python tests/focus_motion_browser_test.py",
+    "test:widget-layout": "python tests/widget_layout_browser_test.py",
+    "test:algorithm-preview": "python tests/algorithm_preview_browser_test.py",
+    "test:presets": "python tests/presets_browser_test.py"
   },
   "devDependencies": {
     "typescript": "~5.8.3",

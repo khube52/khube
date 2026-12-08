@@ -1,14 +1,26 @@
 import { emptyTraining } from '../../core/src/training.js';
 import { parseAlg, normalizeMove } from '../../core/src/cube.js';
-export const FONT_CHOICES = ['modern', 'classic', 'mono', 'rounded', 'digital'];
-export const BACKGROUND_CHOICES = ['default', 'paper', 'mist', 'sand', 'slate', 'mint', 'aqua', 'lilac', 'peach', 'blush', 'lemon', 'custom'];
+export const FONT_CHOICES = ['modern', 'classic', 'mono', 'rounded', 'digital', 'humanist', 'serif', 'georgia', 'condensed', 'terminal', 'wide'];
+export const BACKGROUND_CHOICES = ['default', 'paper', 'mist', 'sand', 'slate', 'mint', 'aqua', 'lilac', 'peach', 'blush', 'lemon', 'aurora', 'custom'];
 export const PALETTE_CHOICES = ['sage', 'ocean', 'lavender', 'terracotta', 'graphite', 'rose', 'emerald', 'cobalt', 'violet', 'coral', 'amber', 'teal', 'custom'];
 export const PANEL_MOTION_CHOICES = ['auto', 'on', 'off'];
-export const appearanceDefaults = () => ({ cubeMotion: true, panelMotion: 'off', palette: 'sage', customAccent: '#8ba9ff', font: 'modern', timerFont: 'mono', background: 'default', customColor: '#f7f6f1', wallpaper: '', wallpaperOpacity: 20, cubeScale: 100, timerScale: 100 });
-export function validateAppearance(value) { if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value)))
-    throw Error('Apparence invalide'); const a = { ...appearanceDefaults(), ...(value ?? {}) }; if (typeof a.cubeMotion !== 'boolean' || !PANEL_MOTION_CHOICES.includes(a.panelMotion) || !PALETTE_CHOICES.includes(a.palette) || typeof a.customAccent !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.customAccent) || !FONT_CHOICES.includes(a.font) || !FONT_CHOICES.includes(a.timerFont) || !BACKGROUND_CHOICES.includes(a.background) || typeof a.customColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.customColor) || typeof a.wallpaper !== 'string' || a.wallpaper.length > 2800000 || (a.wallpaper !== '' && !/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.wallpaper)) || !Number.isInteger(a.wallpaperOpacity) || a.wallpaperOpacity < 0 || a.wallpaperOpacity > 40 || !Number.isInteger(a.cubeScale) || a.cubeScale < 75 || a.cubeScale > 125 || !Number.isInteger(a.timerScale) || a.timerScale < 75 || a.timerScale > 125)
-    throw Error('Apparence invalide'); return a; }
-export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', sessionId: 'main', appearance: appearanceDefaults() } });
+export const appearanceDefaults = () => ({ cubeMotion: true, panelMotion: 'on', palette: 'sage', customAccent: '#8ba9ff', font: 'modern', timerFont: 'mono', background: 'default', customColor: '#f7f6f1', wallpaper: '', wallpaperOpacity: 20, panelColor: "", panelOpacity: 85, cubeScale: 100, timerScale: 100 });
+export function validateAppearance(value) {
+    if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value)))
+        throw Error('Apparence invalide');
+    const a = { ...appearanceDefaults(), ...(value ?? {}) };
+    // Earlier releases forced panel motion off. Adopt the new default once for legacy saves.
+    if (value && typeof value === 'object' && !('panelColor' in value) && !('panelOpacity' in value) && a.panelMotion === 'off')
+        a.panelMotion = 'on';
+    if (typeof a.cubeMotion !== 'boolean' || !PANEL_MOTION_CHOICES.includes(a.panelMotion) || !PALETTE_CHOICES.includes(a.palette) || typeof a.customAccent !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.customAccent) || !FONT_CHOICES.includes(a.font) || !FONT_CHOICES.includes(a.timerFont) || !BACKGROUND_CHOICES.includes(a.background) || typeof a.customColor !== 'string' || !/^#[0-9a-f]{6}$/i.test(a.customColor) || typeof a.wallpaper !== 'string' || a.wallpaper.length > 2800000 || (a.wallpaper !== '' && !/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.wallpaper)) || !Number.isInteger(a.wallpaperOpacity) || a.wallpaperOpacity < 0 || a.wallpaperOpacity > 100 || typeof a.panelColor !== "string" || (a.panelColor !== "" && !/^#[0-9a-f]{6}$/i.test(a.panelColor)) || !Number.isInteger(a.panelOpacity) || a.panelOpacity < 0 || a.panelOpacity > 100 || !Number.isInteger(a.cubeScale) || a.cubeScale < 75 || a.cubeScale > 125 || !Number.isInteger(a.timerScale) || a.timerScale < 75 || a.timerScale > 125)
+        throw Error('Apparence invalide');
+    return a;
+}
+export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', sessionId: 'main', appearance: appearanceDefaults(), presets: [], unlocked: [] } });
+export function validatePresets(value) { if (value === undefined)
+    return []; if (!Array.isArray(value) || value.length > 60)
+    throw Error('Presets invalides'); const ids = new Set(); return value.map(p => { if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 60 || !['dark', 'light'].includes(p.theme) || (p.secret !== undefined && p.secret !== 'aurora'))
+    throw Error('Preset invalide'); ids.add(p.id); return { id: p.id, name: p.name, theme: p.theme, appearance: validateAppearance(p.appearance), ...(p.secret ? { secret: p.secret } : {}) }; }); }
 export function validateSnapshot(input) { const x = input; if (!x || x.version !== 1 || !Array.isArray(x.sessions) || !Array.isArray(x.solves) || !x.settings)
     throw Error('Format JSON incompatible'); const ids = new Set(); for (const s of x.sessions) {
     if (!s || typeof s.id !== 'string' || !s.id || ids.has(s.id) || typeof s.name !== 'string' || !s.name.trim() || !Number.isFinite(Date.parse(s.createdAt)))
@@ -26,7 +38,7 @@ export function validateSnapshot(input) { const x = input; if (!x || x.version !
             throw Error('Mouvement invalide');
         prev = m.tMs;
     }
-} const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, appearance: { ...validateAppearance(x.settings.appearance), panelMotion: 'off' } } }); }
+} const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => v === 'aurora'))] : [] } }); }
 export class LocalStore {
     db;
     async open() { this.db = await new Promise((resolve, reject) => { const r = indexedDB.open('khube', 1); r.onupgradeneeded = () => r.result.createObjectStore('state'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); r.onblocked = () => reject(Error('Fermer les autres onglets Khûbe')); }); return new Promise((resolve, reject) => { const r = this.db.transaction('state').objectStore('state').get('snapshot'); r.onsuccess = () => { try {

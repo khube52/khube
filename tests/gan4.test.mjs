@@ -31,3 +31,5 @@ test('Gen4 encrypted history command matches independent AES reference; decode h
 });
 
 test('Gen4 battery request and battery reply',async()=>{const {ganBatteryCommand}=await import('../dist/packages/devices/src/gan4.js');assert.deepEqual([...ganBatteryCommand().slice(0,6)],[0xdd,4,0,0xef,0,0]);const a=new Uint8Array(20);a.set([0xef,2,0,78]);assert.deepEqual(decodeGan4(a),{type:'BATTERY',level:78});a[3]=255;assert.equal(decodeGan4(a).level,100);a[1]=19;assert.throws(()=>decodeGan4(a));});
+
+test('Gen4 solved reset and full-state read payloads',async()=>{const {ganResetCommand,ganStateCommand}=await import('../dist/packages/devices/src/gan4.js');assert.equal(Buffer.from(ganResetCommand()).toString('hex'),'d20d05397700000123456789ab00000000000000');assert.equal(Buffer.from(ganStateCommand()).toString('hex'),'dd0400ed00000000000000000000000000000000');});

@@ -1,25 +1,18 @@
-v0.4.0 verification
+v0.4.7 — local verification
+  type: 'test'
   ...
-1..109
-# tests 109
+1..120
+# tests 120
 # suites 0
-# pass 109
+# pass 120
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 2816.482678
-360x740: six tabs and training detail fit horizontally
-390x844: six tabs and training detail fit horizontally
-412x915: six tabs and training detail fit horizontally
-768x1024: six tabs and training detail fit horizontally
-Layer animation with reduced motion: 9 frames
-Direct Bluetooth chooser, automatic manual fallback, CFOP report and single missing setup turn recovery passed.
-Synthetic GAN: rollover 255 -> 0, recenter, guide, device timing, confirmation, TPS, history, replay, gap interruption and PB notification, animation and audio scheduling passed.
-CFOP browser: all families and four F2L slots, direct Bluetooth, 10 verified synthetic GAN PLL attempts across counter rollover (including visible instructions in both frames and wrong-turn correction), OLL virtual, F2L manual, four viewport sizes, navigation collapse, preferences and simulated storage reload passed.
-stats {'page': 'stats', 'right': 1366, 'width': 1366}
-cube {'page': 'cube', 'right': 1366, 'width': 1366}
-settings {'page': 'settings', 'right': 1366, 'width': 1366}
-history {'page': 'history', 'right': 1366, 'width': 1366}
-Shared stage, modes, settings and page transitions passed.
-PWA cache test uses mocked worker/cache APIs; real localhost browser navigation blocked by administrator. Physical Android/Windows install and GAN not verified.
+# duration_ms 3801.272319
+Presets, six fonts, persistent secret unlock after deletion/reload, session safeguard, random selection, recommended algorithm and resize passed.
+CFOP browser: all families and four F2L slots, direct Bluetooth, 10 verified synthetic GAN PLL attempts with movement-triggered continuation across counter rollover (including visible instructions in both frames and wrong-turn correction), OLL virtual, F2L manual, four viewport sizes, navigation collapse, preferences and simulated storage reload passed.
+Recovered first and last training timestamps: estimated success saved, exact PB excluded, finished result retained.
+Warmup idle debounce, wrong face/direction, exact target, CFOP duration labels and replay seek passed.
+Mastery persistence, separate selection, preview controls, solved PLL, unchanged training cube and modal close passed.
+Physical GAN, real IndexedDB persistence and hosted Pages not tested.

@@ -23,7 +23,7 @@ test('CubeView switches 3D/2D explicitly and both renderers share all 54 colors'
  }finally{if(prior===undefined)delete globalThis.document;else globalThis.document=prior;}
 });
 test('All expanded palettes and backgrounds persist independently in old-format snapshots',()=>{
- assert.equal(PALETTE_CHOICES.length,13);assert.equal(BACKGROUND_CHOICES.length,12);
+ assert.equal(PALETTE_CHOICES.length,13);assert.equal(BACKGROUND_CHOICES.length,13);
  for(const palette of PALETTE_CHOICES)for(const background of BACKGROUND_CHOICES){const s=defaults();Object.assign(s.settings.appearance,{palette,background});assert.deepEqual(validateSnapshot(s),s);}
 });
 
@@ -31,4 +31,4 @@ test('All expanded palettes and backgrounds persist independently in old-format 
 
 test('Quaternion interpolation uses the shortest arc and preserves unit length',()=>{const a=[0,0,0,1],b=[0,Math.SQRT1_2,0,Math.SQRT1_2];const m=slerp(a,b,.5);assert.ok(Math.abs(m[1]-Math.sin(Math.PI/8))<1e-10);assert.ok(Math.abs(Math.hypot(...m)-1)<1e-10);assert.deepEqual(slerp(a,[0,0,0,-1],.5),a);});
 
-test('Cube motion defaults on independently of panel motion and persists its opt-out',()=>{const s=defaults();assert.equal(s.settings.appearance.cubeMotion,true);assert.equal(s.settings.appearance.panelMotion,'off');delete s.settings.appearance.cubeMotion;assert.equal(validateSnapshot(s).settings.appearance.cubeMotion,true);s.settings.appearance.cubeMotion=false;assert.equal(validateSnapshot(s).settings.appearance.cubeMotion,false);s.settings.appearance.cubeMotion='invalid';assert.throws(()=>validateSnapshot(s));});
+test('Cube motion defaults on independently of panel motion and persists its opt-out',()=>{const s=defaults();assert.equal(s.settings.appearance.cubeMotion,true);assert.equal(s.settings.appearance.panelMotion,'on');delete s.settings.appearance.cubeMotion;assert.equal(validateSnapshot(s).settings.appearance.cubeMotion,true);s.settings.appearance.cubeMotion=false;assert.equal(validateSnapshot(s).settings.appearance.cubeMotion,false);s.settings.appearance.cubeMotion='invalid';assert.throws(()=>validateSnapshot(s));});

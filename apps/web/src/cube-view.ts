@@ -30,7 +30,7 @@ export class CubeView {
  for(const c of cubies){for(const [f,sticker] of c.stickers)sticker.style.backgroundColor=colored.get(c.position.join(',')+':'+f)!;(layers.includes(c.position[axis]!)?moving:stationary).append(c.element);}
  moving.style.transform='none';for(const face of Array.from(this.object.children))(face as HTMLElement).style.visibility='hidden';this.object.append(temp);
  // Core uses y-up coordinates; CSS uses y-down. Reflections invert X/Z rotation signs.
- const angle=dir*turns*90*(axis===1?1:-1),fn=['rotateX','rotateY','rotateZ'][axis]!;const duration=turns===2?180:125;const generation=++this.turnGeneration;let start:number|null=null;
+ const angle=dir*turns*90*(axis===1?1:-1),fn=['rotateX','rotateY','rotateZ'][axis]!;const duration=turns===2?115:80;const generation=++this.turnGeneration;let start:number|null=null;
  moving.style.transform=`${fn}(0deg)`;
  const frame=(now:number)=>{if(generation!==this.turnGeneration)return;if(document.documentElement?.dataset.cubeMotion==='off'||!this.root.isConnected){this.finishTurn();return;}if(start===null)start=now;const progress=Math.min(1,(now-start)/duration);const eased=progress*progress*(3-2*progress);moving.style.transform=`${fn}(${angle*eased}deg)`;
  if(progress<1){this.turnFrame=requestAnimationFrame(frame);return;}

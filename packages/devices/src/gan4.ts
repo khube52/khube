@@ -61,3 +61,7 @@ export class GanOrientation {
  // calibrated body frame, not the arbitrary world axes.
  const relative=multiply([-a,-b,-c,d],current);return unit(multiply(this.target,relative));}
 }
+
+/** Gen4 facelet reset and explicit full-state read (GAN protocol). */
+export function ganResetCommand():Uint8Array{const data=new Uint8Array(20);data.set([0xd2,0x0d,0x05,0x39,0x77,0,0,1,0x23,0x45,0x67,0x89,0xab,0,0,0]);return data;}
+export function ganStateCommand():Uint8Array{const data=new Uint8Array(20);data.set([0xdd,4,0,0xed,0,0]);return data;}

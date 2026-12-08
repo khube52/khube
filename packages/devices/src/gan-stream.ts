@@ -20,6 +20,8 @@ export class GanStream {
  private moves=new Map<number,Buffered>();private snapshots=new Map<number,Snapshot>();private since:number|null=null;
  private requestAt=-Infinity;private requested=new Set<number>();private requestCount=0;
  constructor(private emit:(event:StreamEvent)=>void,private grace=220,private requestHistory?:(end:number,count:number)=>void){}
+ /** Drop the prior counter and history after a user-confirmed hardware reset. */
+ invalidate(){this.state=null;this.serial=null;this.moves.clear();this.snapshots.clear();this.resetGap();}
  get synchronized(){return this.state!==null;}
  private log(message:string){this.emit({type:'log',message});}
  private resetGap(){this.since=null;this.requested.clear();this.requestAt=-Infinity;this.requestCount=0;}

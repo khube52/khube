@@ -38,7 +38,7 @@ with sync_playwright() as p:
             if mode=='manual' and w==1366: page.screenshot(path='/tmp/khube037-training.png',full_page=False)
             nav('timer');
             if mode=='manual' and w==1366: page.screenshot(path='/tmp/khube037-timer.png',full_page=False)
-    nav('training');page.set_viewport_size({'width':1366,'height':650});page.locator('#nav-toggle').click();assert abs(geometry('training')[0]-683)<1;fit();page.locator('#nav-toggle').click()
+    nav('training');page.set_viewport_size({'width':1366,'height':650});assert abs(geometry('training')[0]-683)<1;fit()
     for name in ['stats','cube','settings','history']:
         nav(name);print(name,page.evaluate('({page:document.querySelector(".shell").dataset.page,right:document.querySelector("main").getBoundingClientRect().right,width:innerWidth})'),flush=True);assert page.evaluate('Math.abs(document.querySelector("main").getBoundingClientRect().right-innerWidth)<2')
     assert not errors,errors

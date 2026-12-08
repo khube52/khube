@@ -1,39 +1,52 @@
+import { playPresetMusic, stopPresetMusic } from './preset-music.js';
+import { setFocusMotion } from './focus-motion.js';
+import { renderGuide } from './guide-display.js';
+import { analyzeSolve } from '../../../packages/core/src/solve-analysis.js';
 import { LiveTps } from '../../../packages/core/src/live-tps.js';
 import { updateClock } from './clock.js';
 import { setupPlanner } from './route-planner.js';
+import { mountCompactReport } from './compact-report.js';
 import { mountSolveReport } from './solve-report.js';
 import { TrainingUI } from './training-ui.js';
 import { applyAlg, inverse, isSolved, parseAlg, randomTurns, solved } from '../../../packages/core/src/cube.js';
 import { average, effective, formatTime, turnsPerSecond, singleImprovement, Timer } from '../../../packages/core/src/timer.js';
 import { VirtualCube } from '../../../packages/devices/src/adapter.js';
 import { LocalStore, defaults, validateSnapshot, exportCsv, appearanceDefaults, validateAppearance } from '../../../packages/storage/src/db.js';
-import { ganCipher, ganHistoryCommand, ganBatteryCommand, decodeGan4, GanOrientation } from '../../../packages/devices/src/gan4.js';
+import { ganCipher, ganHistoryCommand, ganBatteryCommand, ganResetCommand, ganStateCommand, decodeGan4, GanOrientation } from '../../../packages/devices/src/gan4.js';
 import { GanStream } from '../../../packages/devices/src/gan-stream.js';
 import { CubeView } from './cube-view.js';
 import { PhysicalSolve, replayStates } from '../../../packages/core/src/physical.js';
-import { movablePanels } from './panels.js';
+import { animatePanelToggle, movablePanels, interfaceMotion } from './panels.js';
 import { recordFeedback } from './pb-feedback.js';
 export function contrastAccent(hex, theme) { const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)); const lum = (c) => c.map(v => { const x = v / 255; return x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }).reduce((n, v, i) => n + v * [.2126, .7152, .0722][i], 0); const base = theme === 'dark' ? [32, 39, 35] : [247, 246, 241]; const baseLum = lum(base); const contrast = (c) => { const l = lum(c); return (Math.max(l, baseLum) + .05) / (Math.min(l, baseLum) + .05); }; const target = theme === 'dark' ? 255 : 0; let color = rgb; for (let i = 1; i <= 20 && contrast(color) < 4.5; i++)
     color = rgb.map(v => Math.round(v + (target - v) * i / 20)); return '#' + color.map(v => v.toString(16).padStart(2, '0')).join(''); }
-const logo = `<svg viewBox="0 0 40 44" width="32" height="35" aria-hidden="true"><path d="M20 2 38 12 20 22 2 12Z" fill="#f2cb50"/><path d="M2 12 20 22 20 42 2 32Z" fill="#4ba779"/><path d="M20 22 38 12 38 32 20 42Z" fill="#df6860"/><path d="M20 2 38 12 38 32 20 42 2 32 2 12Z M2 12 20 22 38 12 M20 22V42 M11 7 29 17 M11 17 29 7 M11 17V37 M2 22 20 32 38 22 M29 17V37" fill="none" stroke="#292d2a" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+// WebP animation is signaled by bit 1 in the VP8X feature byte. GIF may contain multiple frames.
+function isAnimatedWallpaper(data) { if (data.startsWith('data:image/gif;'))
+    return true; if (!data.startsWith('data:image/webp;'))
+    return false; try {
+    const head = atob(data.split(',')[1].slice(0, 40));
+    return head.slice(12, 16) === 'VP8X' && (head.charCodeAt(20) & 2) !== 0;
+}
+catch {
+    return false;
+} }
 const glyphs = { timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>', training: '<path d="M3 9 12 4l9 5-9 5zM6 11v6l6 3 6-3v-6"/>', history: '<path d="M3 12a9 9 0 1 1 3 7M3 5v7h7M12 7v5l4 2"/>', stats: '<path d="M4 20V4m0 16h16M8 16v-4m5 4V7m5 9V4"/>', cube: '<path d="m12 3 9 5v8l-9 5-9-5V8zM3 8l9 5 9-5m-9 5v8"/>', settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>', bluetooth: '<path d="M7 6l10 12-5 4V2l5 4L7 18"/>', refresh: '<path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/>', moon: '<path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/>' };
 const icon = (key) => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${glyphs[key] ?? ''}</svg>`;
 const nav = [['timer', 'Chrono'], ['training', 'Entraînement'], ['history', 'Historique'], ['stats', 'Stats'], ['cube', 'Cube'], ['settings', 'Réglages']];
 const escape = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const uuid = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export async function mount(root, randomState) {
-    root.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#timer" aria-label="Khûbe, accueil">${logo}<span>khûbe</span></a><button id="nav-toggle" class="icon-btn nav-toggle" aria-label="Réduire la navigation" aria-expanded="true">‹</button><nav aria-label="Navigation">${nav.map(([key, label]) => `<button data-nav="${key}" title="${label}" aria-label="${label}">${icon(key)}<span>${label}</span></button>`).join('')}</nav><div class="side-foot"><span class="tiny-dot"></span> Version 0.4.0 · alpha</div></aside><main><header><div class="mobile-brand">${logo}<strong>khûbe</strong></div><div class="head-session"><label for="session">Session</label><select id="session" aria-label="Session"></select></div><div class="head-right"><button id="focus-toggle" class="icon-btn" type="button" aria-pressed="true" title="Mode focus : activé" aria-label="Mode focus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/></svg></button><button id="theme" class="icon-btn" aria-label="Changer de thème">${icon('moon')}</button><span id="cube-battery" class="cube-battery" hidden role="status" aria-label="Batterie du cube inconnue"><svg viewBox="0 0 28 16" width="26" height="16" aria-hidden="true"><rect x="1" y="2" width="23" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="25" y="6" width="2" height="4" rx="1" fill="currentColor"/><rect id="cube-battery-fill" x="4" y="5" width="0" height="6" rx="1" fill="currentColor"/></svg><span id="cube-battery-level">—</span></span><button id="device" class="device" aria-label="Connexion Bluetooth" title="Connexion Bluetooth">${icon('bluetooth')}</button></div></header><div id="notice" role="status" aria-live="polite"></div><div id="pb-feedback" class="pb-feedback" role="status" aria-live="polite" hidden><span class="pb-star" aria-hidden="true">✦</span><div><strong>Nouveau record personnel !</strong><p id="pb-message"></p></div><button id="pb-dismiss" type="button" class="icon-btn" aria-label="Fermer la notification">×</button></div><section id="page-timer" class="page timer-page"><div class="scramble-block"><div class="eyebrow">MÉLANGE <span id="scramble-kind"></span></div><div class="scramble-line"><p id="scramble">Chargement…</p><button id="new-scramble" class="icon-btn" title="Nouveau mélange" aria-label="Nouveau mélange">${icon('refresh')}</button></div></div><div class="timer-layout"><div class="timer-center"><div class="stage"><div id="cube-main"></div><div class="view-switch"><button type="button" data-cube-mode="3d" aria-pressed="true">3D</button><button type="button" data-cube-mode="2d" aria-pressed="false">2D</button><button id="reset-view" title="Recentrer" aria-label="Recentrer le cube">↺</button></div></div><div class="clock-block"><div id="clock" class="clock" aria-live="off">0.00</div><div id="timer-status" class="timer-status">Prêt à résoudre</div><div class="timer-actions"><button id="start-stop" class="primary">Démarrer</button><button id="virtual-mode" class="secondary" aria-pressed="false">Mode virtuel</button><button id="connected-recenter" class="text-btn" title="Blanc dessus, vert devant : recentrer le gyroscope" aria-label="Recentrer le cube connecté" hidden disabled>↺ Recentrer</button><button id="cancel" class="text-btn" hidden>Annuler</button></div><p class="hint" id="timer-hint">Espace pour démarrer / arrêter</p></div><div class="move-panel" id="move-panel" hidden><div id="move-buttons"></div><p class="hint">U R F D L B · Maj pour inverse · Alt pour double</p></div></div><aside class="timer-rail" aria-label="Repères du chrono"><div id="metrics-widget" class="rail-shell stat-widget"><div class="rail-head"><span>Repères</span><button id="metrics-drag" class="drag-handle" type="button" title="Déplacer les repères (ou flèches du clavier)" aria-label="Déplacer les repères">⠿</button><button id="rail-toggle" class="icon-btn" aria-expanded="true" aria-label="Réduire les repères">−</button></div><div id="rail-content"><div class="rail-content-inner"><div class="rail-metrics"><article class="metric-card"><span>ao5</span><strong id="metric-ao5">—</strong></article><article class="metric-card"><span>ao12</span><strong id="metric-ao12">—</strong></article><article class="metric-card"><span>PB single</span><strong id="metric-pb">—</strong></article><article class="metric-card"><span>TPS</span><strong id="live-tps">—</strong></article><article class="metric-card"><span>Mouvements</span><strong id="live-count">—</strong></article><article class="metric-card" title="Quarts de tour reçus sur les deux dernières secondes"><span>TPS instantané</span><strong id="free-tps">—</strong></article></div><p class="hint" id="live-hint">TPS moyen du solve · instantané sur 2 s (GAN).</p><div class="last-line" id="last-line"></div></div></div></div><section id="recent-widget" class="stat-widget recent-widget" aria-label="Cinq dernières résolutions de la session"><div class="rail-head"><span>5 derniers temps</span><button id="recent-drag" class="drag-handle" type="button" title="Déplacer les temps (ou flèches du clavier)" aria-label="Déplacer les cinq derniers temps">⠿</button><button id="recent-toggle" class="icon-btn" type="button" aria-expanded="true" aria-label="Réduire les derniers temps">−</button></div><div id="recent-content" class="recent-content"><ol id="recent-times" class="recent-times"></ol></div></section></aside></div></section><section id="page-training" class="page content-page" hidden></section><section id="page-history" class="page content-page" hidden><div class="section-top"><div><p class="eyebrow">TES RÉSOLUTIONS</p><h1>Historique</h1></div><button id="history-export" class="secondary">CSV</button></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Temps</th><th>Mélange</th><th>Actions</th></tr></thead><tbody id="history-body"></tbody></table></div><div id="history-detail" class="panel" hidden></div></section><section id="page-stats" class="page content-page" hidden><p class="eyebrow">PROGRESSION</p><h1>Statistiques</h1><div id="all-stats" class="category-grid"></div><div class="panel graph"><h2>Évolution</h2><div id="chart"></div></div><div class="panel graph"><h2>Répartition des temps</h2><div id="histogram"></div></div></section><section id="page-cube" class="page content-page" hidden><p class="eyebrow">PÉRIPHÉRIQUES</p><h1>Cube</h1><div class="panel device-panel"><h2>GAN i4 Maglev UV</h2><p class="muted">Connexion expérimentale Gen4 : visualisation des états et du gyroscope, avec chronométrage physique expérimental.</p><label for="gan-mac">Adresse MAC (locale, jamais dans le journal)</label><input id="gan-mac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false"><button id="ble-scan" class="primary">Connecter / tester BLE</button><button id="ble-disconnect" class="secondary">Déconnecter</button><div class="gan-live-column"><div id="gan-preview"></div><div class="view-switch gan-view-switch" aria-label="Vue du GAN"><button type="button" data-cube-mode="3d" aria-pressed="true">3D</button><button type="button" data-cube-mode="2d" aria-pressed="false">2D</button></div><p id="gan-status" role="status">En attente de connexion.</p><p id="gan-moves" class="muted"></p><button id="gan-recenter" class="secondary">Recentrer orientation</button><p class="hint">Tiens le cube immobile, blanc dessus, vert devant, puis recentre. La rotation se fait ensuite dans ce référentiel.</p></div><div class="gan-log-column"><pre id="ble-log" aria-live="polite">En attente.</pre><button id="copy-log" class="secondary">Copier le journal</button></div></div><div class="panel"><h2>Orientation 3D</h2><p class="muted">Simulation du flux gyroscope (quaternion normalisé). Le référentiel matériel sera calibré en phase 2.</p><label for="gyro">Rotation simulée autour de Y</label><input id="gyro" type="range" min="-180" max="180" value="0"><button id="gyro-test" class="secondary">Envoyer au cube 3D</button></div></section><section id="page-settings" class="page content-page" hidden><p class="eyebrow">PERSONNALISATION</p><h1>Réglages</h1><div class="panel appearance-panel"><h2>Apparence</h2><p class="muted">Personnalise le chrono sans modifier tes résolutions. Les choix sont enregistrés sur cet appareil.</p><div class="palette-picker"><label for="palette">Palette de l’interface</label><select id="palette"><option value="sage">Sauge</option><option value="ocean">Océan</option><option value="lavender">Lavande</option><option value="terracotta">Terracotta</option><option value="graphite">Graphite</option><option value="rose">Rose poudré</option><option value="emerald">Émeraude</option><option value="cobalt">Cobalt</option><option value="violet">Violet</option><option value="coral">Corail</option><option value="amber">Ambre</option><option value="teal">Turquoise</option><option value="custom">Personnalisée</option></select><div class="palette-swatches" aria-label="Palettes"><button type="button" class="palette-swatch" data-palette="sage" aria-label="Sauge" title="Sauge" aria-pressed="false" style="--swatch:#287554"></button><button type="button" class="palette-swatch" data-palette="ocean" aria-label="Océan" title="Océan" aria-pressed="false" style="--swatch:#205fbd"></button><button type="button" class="palette-swatch" data-palette="lavender" aria-label="Lavande" title="Lavande" aria-pressed="false" style="--swatch:#7145b4"></button><button type="button" class="palette-swatch" data-palette="terracotta" aria-label="Terracotta" title="Terracotta" aria-pressed="false" style="--swatch:#b34b27"></button><button type="button" class="palette-swatch" data-palette="graphite" aria-label="Graphite" title="Graphite" aria-pressed="false" style="--swatch:#495467"></button><button type="button" class="palette-swatch" data-palette="rose" aria-label="Rose poudré" title="Rose poudré" aria-pressed="false" style="--swatch:#bd386e"></button><button type="button" class="palette-swatch" data-palette="emerald" aria-label="Émeraude" title="Émeraude" aria-pressed="false" style="--swatch:#008257"></button><button type="button" class="palette-swatch" data-palette="cobalt" aria-label="Cobalt" title="Cobalt" aria-pressed="false" style="--swatch:#174dcc"></button><button type="button" class="palette-swatch" data-palette="violet" aria-label="Violet" title="Violet" aria-pressed="false" style="--swatch:#7731cf"></button><button type="button" class="palette-swatch" data-palette="coral" aria-label="Corail" title="Corail" aria-pressed="false" style="--swatch:#ca3d47"></button><button type="button" class="palette-swatch" data-palette="amber" aria-label="Ambre" title="Ambre" aria-pressed="false" style="--swatch:#9c5700"></button><button type="button" class="palette-swatch" data-palette="teal" aria-label="Turquoise" title="Turquoise" aria-pressed="false" style="--swatch:#007b84"></button></div><label class="custom-accent-label" for="custom-accent">Couleur d’accent personnalisée <input id="custom-accent" type="color"></label><p class="hint">Couleur des accents, indépendante du fond et du thème clair/sombre. Le contraste est ajusté automatiquement.</p></div><div class="appearance-grid"><label>Police de l’interface<select id="ui-font"><option value="modern">Moderne — système</option><option value="classic">Classique — Arial</option><option value="mono">Monospace</option><option value="rounded">Arrondie — Trebuchet MS</option></select></label><label>Police du chrono<select id="timer-font"><option value="modern">Moderne</option><option value="classic">Classique</option><option value="mono">Monospace</option><option value="rounded">Arrondie</option><option value="digital">Digitale — segments</option></select></label><label>Fond d’écran<select id="background"><option value="default">Ivoire / charbon</option><option value="paper">Papier</option><option value="mist">Bleu brume</option><option value="sand">Sable doré</option><option value="slate">Ardoise</option><option value="mint">Menthe</option><option value="aqua">Lagon</option><option value="lilac">Lilas</option><option value="peach">Pêche</option><option value="blush">Rose quartz</option><option value="lemon">Citron doux</option><option value="custom">Couleur personnalisée</option></select></label><label>Couleur personnalisée<input id="custom-color" type="color"></label><div class="pb-audio-settings"><label>Son de record personnel <input id="pb-sound-file" type="file" accept="audio/*"></label><p class="hint" id="pb-sound-status">Son de victoire intégré · importe ton fichier audio (1 Mio max.)</p><div class="button-row"><button id="pb-sound-preview" type="button" class="secondary">Tester la célébration</button><button id="pb-sound-reset" type="button" class="text-btn">Son par défaut</button></div></div><label>Animations du cube<select id="cube-motion"><option value="on">Activées</option><option value="off">Désactivées</option></select></label><label>Taille du cube <output id="cube-scale-value"></output><input id="cube-scale" type="range" min="75" max="125" step="5"></label><label>Taille du chrono <output id="timer-scale-value"></output><input id="timer-scale" type="range" min="75" max="125" step="5"></label><label>Image de fond (PNG, JPEG, WebP · 2 Mio max)<input id="wallpaper" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Opacité de l’image <output id="wallpaper-opacity-value"></output><input id="wallpaper-opacity" type="range" min="0" max="40" step="5"></label></div><div class="appearance-preview"><span class="muted">Aperçu du chrono</span><div class="clock sample-clock">12.48</div></div><div class="button-row"><button id="remove-wallpaper" class="secondary">Retirer l’image</button><button id="reset-appearance" class="secondary">Réinitialiser l’apparence</button><button id="reset-panel-positions" class="secondary">Réinitialiser la position des panneaux</button></div></div><div class="panel"><h2>Sessions</h2><form id="session-form"><input id="session-name" maxlength="60" placeholder="Nom de la session" required><button class="primary">Créer</button></form></div><div class="panel"><h2>Données locales</h2><p class="muted">Les données restent dans ce navigateur. Fais régulièrement une sauvegarde JSON.</p><div class="button-row"><button id="json-export" class="secondary">Exporter JSON</button><button id="csv-export" class="secondary">Exporter CSV</button><label class="secondary file-label">Importer JSON<input id="json-import" type="file" accept=".json,application/json"></label><button id="persist" class="secondary">Stockage persistant</button></div></div><div class="panel"><h2>À propos</h2><p>Khûbe 0.4.0 · MIT · français</p><p class="muted">Phase 2 — synchronisation expérimentale du GAN i4. Chronométrage physique expérimental · entraînement CFOP à venir.</p></div></section></main></div>`;
+    root.innerHTML = `<div class="shell"><main><header><nav class="header-nav" aria-label="Navigation">${nav.map(([key, label]) => `<button data-nav="${key}" title="${label}" aria-label="${label}">${icon(key)}</button>`).join('')}</nav><div class="head-session"><label for="session">Session</label><select id="session" aria-label="Session"></select></div><div class="head-right"><button id="focus-toggle" class="icon-btn" type="button" aria-pressed="true" title="Mode focus : activé" aria-label="Mode focus"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/><circle cx="12" cy="12" r="3"/></svg></button><button id="theme" class="icon-btn" aria-label="Changer de thème">${icon('moon')}</button><span id="cube-battery" class="cube-battery" hidden role="status" aria-label="Batterie du cube inconnue"><svg viewBox="0 0 28 16" width="26" height="16" aria-hidden="true"><rect x="1" y="2" width="23" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="25" y="6" width="2" height="4" rx="1" fill="currentColor"/><rect id="cube-battery-fill" x="4" y="5" width="0" height="6" rx="1" fill="currentColor"/></svg><span id="cube-battery-level">—</span></span><button id="mark-solved" class="icon-btn" type="button" title="Marquer le cube comme résolu" aria-label="Marquer le cube comme résolu" hidden>${icon('refresh')}</button><button id="device" class="device" aria-label="Connexion Bluetooth" title="Connexion Bluetooth">${icon('bluetooth')}</button></div></header><div id="notice" role="status" aria-live="polite"></div><div id="pb-feedback" class="pb-feedback" role="status" aria-live="polite" hidden><span class="pb-star" aria-hidden="true">✦</span><div><strong>Nouveau record personnel !</strong><p id="pb-message"></p></div><button id="pb-dismiss" type="button" class="icon-btn" aria-label="Fermer la notification">×</button></div><section id="page-timer" class="page timer-page"><div class="scramble-block"><div class="eyebrow">MÉLANGE <span id="scramble-kind"></span></div><div class="scramble-line"><p id="scramble">Chargement…</p><button id="new-scramble" class="icon-btn" title="Nouveau mélange" aria-label="Nouveau mélange">${icon('refresh')}</button></div></div><div class="timer-layout"><div class="timer-center"><div class="stage"><div id="cube-main"></div><div class="view-switch"><button type="button" data-cube-mode="3d" aria-pressed="true">3D</button><button type="button" data-cube-mode="2d" aria-pressed="false">2D</button><button id="reset-view" title="Recentrer" aria-label="Recentrer le cube">↺</button></div></div><div class="clock-block"><div id="clock" class="clock" aria-live="off">0.00</div><div id="timer-status" class="timer-status">Prêt à résoudre</div><div class="timer-actions"><button id="start-stop" class="primary">Démarrer</button><button id="virtual-mode" class="secondary" aria-pressed="false">Mode virtuel</button><button id="connected-recenter" class="text-btn" title="Blanc dessus, vert devant : recentrer le gyroscope" aria-label="Recentrer le cube connecté" hidden disabled>↺ Recentrer</button><button id="cancel" class="text-btn" hidden>Annuler</button></div><p class="hint" id="timer-hint">Espace pour démarrer / arrêter</p></div><div class="move-panel" id="move-panel" hidden><div id="move-buttons"></div><p class="hint">U R F D L B · Maj pour inverse · Alt pour double</p></div></div><aside class="timer-rail" aria-label="Repères du chrono"><div id="metrics-widget" class="rail-shell stat-widget"><div class="rail-head"><span>Repères</span><button id="metrics-drag" class="drag-handle" type="button" title="Déplacer les repères (ou flèches du clavier)" aria-label="Déplacer les repères">⠿</button><button id="rail-toggle" class="icon-btn" aria-expanded="true" aria-label="Réduire les repères">−</button></div><div id="rail-content"><div class="rail-content-inner"><div class="rail-metrics"><article class="metric-card"><span>ao5</span><strong id="metric-ao5">—</strong></article><article class="metric-card"><span>ao12</span><strong id="metric-ao12">—</strong></article><article class="metric-card"><span>PB single</span><strong id="metric-pb">—</strong></article><article class="metric-card"><span>TPS</span><strong id="live-tps">—</strong></article><article class="metric-card"><span>Mouvements</span><strong id="live-count">—</strong></article><article class="metric-card" title="Quarts de tour reçus sur les deux dernières secondes"><span>TPS instantané</span><strong id="free-tps">—</strong></article></div><p class="hint" id="live-hint">TPS moyen du solve · instantané sur 2 s (GAN).</p><div class="last-line" id="last-line"></div></div></div></div><section id="recent-widget" class="stat-widget recent-widget" aria-label="Cinq dernières résolutions de la session"><div class="rail-head"><span>5 derniers temps</span><button id="recent-drag" class="drag-handle" type="button" title="Déplacer les temps (ou flèches du clavier)" aria-label="Déplacer les cinq derniers temps">⠿</button><button id="recent-toggle" class="icon-btn" type="button" aria-expanded="true" aria-label="Réduire les derniers temps">−</button></div><div id="recent-content" class="recent-content"><ol id="recent-times" class="recent-times"></ol></div></section></aside></div><div id="chrono-cfop" class="chrono-cfop" hidden></div></section><section id="page-training" class="page content-page" hidden></section><section id="page-history" class="page content-page" hidden><div class="section-top"><div><p class="eyebrow">TES RÉSOLUTIONS</p><h1>Historique</h1></div><button id="history-export" class="secondary">CSV</button></div><div class="table-scroll"><table><thead><tr><th>Date</th><th>Temps</th><th>Mélange</th><th>Actions</th></tr></thead><tbody id="history-body"></tbody></table></div><div id="history-detail" class="panel" hidden></div></section><section id="page-stats" class="page content-page" hidden><p class="eyebrow">PROGRESSION</p><h1>Statistiques</h1><div id="all-stats" class="category-grid"></div><div class="panel graph"><h2>Évolution</h2><div id="chart"></div></div><div class="panel graph"><h2>Répartition des temps</h2><div id="histogram"></div></div></section><section id="page-cube" class="page content-page" hidden><p class="eyebrow">PÉRIPHÉRIQUES</p><h1>Cube</h1><div class="panel device-panel"><h2>GAN i4 Maglev UV</h2><p class="muted">Connexion expérimentale Gen4 : visualisation des états et du gyroscope, avec chronométrage physique expérimental.</p><label for="gan-mac">Adresse MAC (locale, jamais dans le journal)</label><input id="gan-mac" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" spellcheck="false"><button id="ble-scan" class="primary">Connecter / tester BLE</button><button id="ble-disconnect" class="secondary">Déconnecter</button><div class="gan-live-column"><div id="gan-preview"></div><div class="view-switch gan-view-switch" aria-label="Vue du GAN"><button type="button" data-cube-mode="3d" aria-pressed="true">3D</button><button type="button" data-cube-mode="2d" aria-pressed="false">2D</button></div><p id="gan-status" role="status">En attente de connexion.</p><p id="gan-moves" class="muted"></p><button id="gan-recenter" class="secondary">Recentrer orientation</button><p class="hint">Tiens le cube immobile, blanc dessus, vert devant, puis recentre. La rotation se fait ensuite dans ce référentiel.</p></div><div class="gan-log-column"><pre id="ble-log" aria-live="polite">En attente.</pre><button id="copy-log" class="secondary">Copier le journal</button></div></div><div class="panel"><h2>Orientation 3D</h2><p class="muted">Simulation du flux gyroscope (quaternion normalisé). Le référentiel matériel sera calibré en phase 2.</p><label for="gyro">Rotation simulée autour de Y</label><input id="gyro" type="range" min="-180" max="180" value="0"><button id="gyro-test" class="secondary">Envoyer au cube 3D</button></div></section><section id="page-settings" class="page content-page" hidden><p class="eyebrow">PERSONNALISATION</p><h1>Réglages</h1><div class="panel appearance-panel"><h2>Apparence</h2><p class="muted">Personnalise le chrono sans modifier tes résolutions. Les choix sont enregistrés sur cet appareil.</p><div class="palette-picker"><label for="palette">Palette de l’interface</label><select id="palette"><option value="sage">Sauge</option><option value="ocean">Océan</option><option value="lavender">Lavande</option><option value="terracotta">Terracotta</option><option value="graphite">Graphite</option><option value="rose">Rose poudré</option><option value="emerald">Émeraude</option><option value="cobalt">Cobalt</option><option value="violet">Violet</option><option value="coral">Corail</option><option value="amber">Ambre</option><option value="teal">Turquoise</option><option value="custom">Personnalisée</option></select><div class="palette-swatches" aria-label="Palettes"><button type="button" class="palette-swatch" data-palette="sage" aria-label="Sauge" title="Sauge" aria-pressed="false" style="--swatch:#21a76a"></button><button type="button" class="palette-swatch" data-palette="ocean" aria-label="Océan" title="Océan" aria-pressed="false" style="--swatch:#168ee8"></button><button type="button" class="palette-swatch" data-palette="lavender" aria-label="Lavande" title="Lavande" aria-pressed="false" style="--swatch:#a66cff"></button><button type="button" class="palette-swatch" data-palette="terracotta" aria-label="Terracotta" title="Terracotta" aria-pressed="false" style="--swatch:#ff793d"></button><button type="button" class="palette-swatch" data-palette="graphite" aria-label="Graphite" title="Graphite" aria-pressed="false" style="--swatch:#64748b"></button><button type="button" class="palette-swatch" data-palette="rose" aria-label="Rose poudré" title="Rose poudré" aria-pressed="false" style="--swatch:#f04492"></button><button type="button" class="palette-swatch" data-palette="emerald" aria-label="Émeraude" title="Émeraude" aria-pressed="false" style="--swatch:#00bf83"></button><button type="button" class="palette-swatch" data-palette="cobalt" aria-label="Cobalt" title="Cobalt" aria-pressed="false" style="--swatch:#345dff"></button><button type="button" class="palette-swatch" data-palette="violet" aria-label="Violet" title="Violet" aria-pressed="false" style="--swatch:#9439fa"></button><button type="button" class="palette-swatch" data-palette="coral" aria-label="Corail" title="Corail" aria-pressed="false" style="--swatch:#ff525d"></button><button type="button" class="palette-swatch" data-palette="amber" aria-label="Ambre" title="Ambre" aria-pressed="false" style="--swatch:#ffb000"></button><button type="button" class="palette-swatch" data-palette="teal" aria-label="Turquoise" title="Turquoise" aria-pressed="false" style="--swatch:#00b8c5"></button></div><label class="custom-accent-label" for="custom-accent">Couleur d’accent personnalisée <input id="custom-accent" type="color"></label><p class="hint">Couleur des accents, indépendante du fond et du thème clair/sombre. Le contraste est ajusté automatiquement.</p></div><div class="appearance-grid"><label>Police de l’interface<select id="ui-font"><option value="modern">Moderne — système</option><option value="classic">Classique — Arial</option><option value="mono">Monospace</option><option value="rounded">Arrondie — Trebuchet MS</option><option value="humanist">Humaniste — Segoe UI</option><option value="serif">Serif — Times New Roman</option><option value="georgia">Georgia</option><option value="condensed">Condensée — Arial Narrow</option><option value="terminal">Terminal — Courier New</option><option value="wide">Large — Verdana</option></select></label><label>Police du chrono<select id="timer-font"><option value="modern">Moderne</option><option value="classic">Classique</option><option value="mono">Monospace</option><option value="rounded">Arrondie</option><option value="digital">Digitale — segments</option><option value="humanist">Humaniste — Segoe UI</option><option value="serif">Serif — Times New Roman</option><option value="georgia">Georgia</option><option value="condensed">Condensée — Arial Narrow</option><option value="terminal">Terminal — Courier New</option><option value="wide">Large — Verdana</option></select></label><label>Fond d’écran<select id="background"><option value="default">Ivoire / charbon</option><option value="paper">Papier</option><option value="mist">Bleu brume</option><option value="sand">Sable doré</option><option value="slate">Ardoise</option><option value="mint">Menthe</option><option value="aqua">Lagon</option><option value="lilac">Lilas</option><option value="peach">Pêche</option><option value="blush">Rose quartz</option><option value="lemon">Citron doux</option><option value="aurora">Aurore animée</option><option value="custom">Couleur personnalisée</option></select></label><label>Couleur personnalisée<input id="custom-color" type="color"></label><div class="pb-audio-settings"><label>Son de record personnel <input id="pb-sound-file" type="file" accept="audio/*"></label><p class="hint" id="pb-sound-status">Son de victoire intégré · importe ton fichier audio (1 Mio max.)</p><div class="button-row"><button id="pb-sound-preview" type="button" class="secondary">Tester la célébration</button><button id="completion-preview" type="button" class="secondary">Tester la fin du solve</button><button id="pb-sound-reset" type="button" class="text-btn">Son par défaut</button></div></div><label>Couleur des fenêtres<input id="panel-color" type="color"></label><button id="panel-color-reset" class="secondary" type="button">Couleur du thème</button><label>Opacité des fenêtres <output id="panel-opacity-value"></output><input id="panel-opacity" type="range" min="0" max="100" step="1"></label><label>Animations de l’interface<select id="panel-motion"><option value="on">Activées</option><option value="off">Désactivées</option><option value="auto">Automatiques</option></select></label><label>Animations du cube<select id="cube-motion"><option value="on">Activées</option><option value="off">Désactivées</option></select></label><label>Taille du cube <output id="cube-scale-value"></output><input id="cube-scale" type="range" min="75" max="125" step="5"></label><label>Taille du chrono <output id="timer-scale-value"></output><input id="timer-scale" type="range" min="75" max="125" step="5"></label><label>Image de fond (PNG, JPEG, WebP, GIF animé · 2 Mio max)<input id="wallpaper" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><label>Opacité de l’image / aurore <output id="wallpaper-opacity-value"></output><input id="wallpaper-opacity" type="range" min="0" max="100" step="1"></label></div><div class="appearance-preview"><span class="muted">Aperçu du chrono</span><div class="clock sample-clock">12.48</div></div><div class="button-row"><button id="remove-wallpaper" class="secondary">Retirer l’image</button><button id="reset-appearance" class="secondary">Réinitialiser l’apparence</button><button id="reset-panel-positions" class="secondary">Réinitialiser la position et la taille des panneaux</button></div></div><div class="panel"><h2>Presets d’apparence</h2><form id="preset-form"><input id="preset-name" maxlength="60" placeholder="Nom du preset" required><button class="primary">Enregistrer le preset</button></form><div id="preset-list" class="manage-list"></div><button id="preset-stop-music" class="text-btn">Couper la musique</button></div><div class="panel"><h2>Sessions</h2><form id="session-form"><input id="session-name" maxlength="60" placeholder="Nom de la session" required><button class="primary">Créer</button></form><div id="session-list" class="manage-list"></div></div><div class="panel"><h2>Données locales</h2><p class="muted">Les données restent dans ce navigateur. Fais régulièrement une sauvegarde JSON.</p><div class="button-row"><button id="json-export" class="secondary">Exporter JSON</button><button id="csv-export" class="secondary">Exporter CSV</button><label class="secondary file-label">Importer JSON<input id="json-import" type="file" accept=".json,application/json"></label><button id="persist" class="secondary">Stockage persistant</button></div></div><div class="panel"><h2>À propos</h2><p>Khûbe 0.4.7 · MIT · français</p><p class="muted">Phase 4 — Chrono connecté, entraînement CFOP et application installable. Validation matérielle et mobile en cours.</p></div></section></main></div>`;
     const $ = (id) => root.querySelector('#' + id);
     const shell = root.querySelector('.shell');
-    let navCollapsed = false, railCollapsed = false, recentCollapsed = false;
+    let railCollapsed = false, recentCollapsed = false;
     try {
-        navCollapsed = localStorage.getItem('khube.navCollapsed') === 'true';
         railCollapsed = localStorage.getItem('khube.railCollapsed') === 'true';
         recentCollapsed = localStorage.getItem('khube.recentCollapsed') === 'true';
     }
     catch { }
     const railPanel = $('rail-content'), recentPanel = $('recent-content');
-    const layout = () => { shell.classList.toggle('nav-collapsed', navCollapsed); shell.classList.toggle('rail-collapsed', railCollapsed); shell.classList.toggle('recent-collapsed', recentCollapsed); $('nav-toggle').textContent = navCollapsed ? '›' : '‹'; $('nav-toggle').setAttribute('aria-expanded', String(!navCollapsed)); $('nav-toggle').setAttribute('aria-label', navCollapsed ? 'Développer la navigation' : 'Réduire la navigation'); for (const [el, id, closed, label] of [[railPanel, 'rail-toggle', railCollapsed, 'les repères'], [recentPanel, 'recent-toggle', recentCollapsed, 'les derniers temps']]) {
+    const layout = () => { shell.classList.toggle('rail-collapsed', railCollapsed); shell.classList.toggle('recent-collapsed', recentCollapsed); for (const [el, id, closed, label] of [[railPanel, 'rail-toggle', railCollapsed, 'les repères'], [recentPanel, 'recent-toggle', recentCollapsed, 'les derniers temps']]) {
         el.inert = closed;
         el.setAttribute('aria-hidden', String(closed));
         $(id).textContent = closed ? '+' : '−';
@@ -45,9 +58,8 @@ export async function mount(root, randomState) {
         localStorage.setItem(key, String(value));
     }
     catch { } };
-    $('nav-toggle').onclick = () => { navCollapsed = !navCollapsed; layout(); persist('khube.navCollapsed', navCollapsed); };
-    $('rail-toggle').onclick = () => { railCollapsed = !railCollapsed; layout(); persist('khube.railCollapsed', railCollapsed); };
-    $('recent-toggle').onclick = () => { recentCollapsed = !recentCollapsed; layout(); persist('khube.recentCollapsed', recentCollapsed); };
+    $('rail-toggle').onclick = () => { animatePanelToggle($('metrics-widget'), railPanel, () => { railCollapsed = !railCollapsed; layout(); }); persist('khube.railCollapsed', railCollapsed); };
+    $('recent-toggle').onclick = () => { animatePanelToggle($('recent-widget'), recentPanel, () => { recentCollapsed = !recentCollapsed; layout(); }); persist('khube.recentCollapsed', recentCollapsed); };
     const timer = new Timer(), adapter = new VirtualCube(), view = new CubeView($('cube-main')), monitor = new CubeView($('gan-preview'), { baseRx: -15, baseRy: 0 });
     let snapshot = defaults(), store = new LocalStore();
     let scramble = [], scrambleKind = 'random-turns', mode = 'manual', page = 'timer', busy = false, frame = 0, activeSession = 'main', writeQueue = Promise.resolve(), disposed = false;
@@ -78,8 +90,9 @@ export async function mount(root, randomState) {
     }
     catch { }
     const focusButton = $('focus-toggle');
-    const syncFocus = () => { const tr = $('training-detail'); const tp = $('page-training'); const engaged = page === 'timer' ? (mode === 'gan' ? !!ganState && !busy && ['ready', 'running', 'confirming'].includes(physical.phase) : !busy && (timer.state === 'running' || mode === 'virtual' && timer.state === 'ready')) : page === 'training' && tp.dataset.detail === 'true' && !!tr && (tr.dataset.mode === 'manual' ? tr.dataset.phase === 'running' : ['ready', 'running', 'confirming'].includes(tr.dataset.phase ?? '')); const active = focusEnabled && engaged; shell.classList.toggle('practice-focus', active); const sidebar = shell.querySelector('.sidebar'); if (sidebar.inert !== active)
-        sidebar.inert = active; };
+    const syncFocus = () => { const tr = $('training-detail'); const tp = $('page-training'); const engaged = page === 'timer' ? (mode === 'gan' ? !!ganState && !busy && ['ready', 'running', 'confirming'].includes(physical.phase) : !busy && (timer.state === 'running' || mode === 'virtual' && timer.state === 'ready')) : page === 'training' && tp.dataset.detail === 'true' && !!tr && (tr.dataset.mode === 'manual' ? tr.dataset.phase === 'running' : ['ready', 'running', 'confirming'].includes(tr.dataset.phase ?? '')); const active = focusEnabled && engaged; setFocusMotion(shell, active); const navigation = shell.querySelector('.header-nav'); if (navigation.inert !== active)
+        navigation.inert = active; const railHidden = railCollapsed && !active; if (railPanel.inert !== railHidden)
+        railPanel.inert = railHidden; railPanel.setAttribute('aria-hidden', String(railHidden)); };
     const updateFocusButton = () => { focusButton.setAttribute('aria-pressed', String(focusEnabled)); focusButton.title = 'Mode focus : ' + (focusEnabled ? 'activé' : 'désactivé'); };
     updateFocusButton();
     focusButton.onclick = () => { focusEnabled = !focusEnabled; try {
@@ -100,16 +113,18 @@ export async function mount(root, randomState) {
         notice(String(error));
     } input.value = ''; };
     $('pb-sound-preview').onclick = () => feedback.preview();
+    $('completion-preview').onclick = () => feedback.complete();
     $('pb-sound-reset').onclick = () => { feedback.resetSound(); soundStatus(); };
-    const saveSolve = (s) => { const improvement = singleImprovement(snapshot.solves, s); snapshot.solves.push(s); void saves(); renderStats(); if (improvement !== null)
+    const saveSolve = (s) => { const improvement = singleImprovement(snapshot.solves, s); snapshot.solves.push(s); mountCompactReport($('chrono-cfop'), s); void saves(); renderStats(); if (improvement !== null)
         feedback.show(improvement);
     else
         feedback.complete(); };
     const current = () => snapshot.solves.filter(s => s.sessionId === snapshot.settings.sessionId).sort((a, b) => a.date.localeCompare(b.date));
-    const updateSessions = () => { $('session').innerHTML = snapshot.sessions.map(s => `<option value="${escape(s.id)}">${escape(s.name)}</option>`).join(''); $('session').value = snapshot.settings.sessionId; };
-    const applyAppearance = () => { const a = snapshot.settings.appearance; const html = document.documentElement; html.dataset.font = a.font === 'digital' ? 'mono' : a.font; html.dataset.timerFont = a.timerFont; html.dataset.background = a.background; html.dataset.palette = a.palette; html.dataset.panelMotion = 'off'; html.dataset.cubeMotion = a.cubeMotion ? 'on' : 'off'; $('cube-motion').value = html.dataset.cubeMotion; root.querySelectorAll('.palette-swatch[data-palette]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.palette === a.palette))); html.style.setProperty('--custom-bg', a.customColor); html.style.setProperty('--custom-accent', contrastAccent(a.customAccent, snapshot.settings.theme)); html.style.setProperty('--cube-scale', String(a.cubeScale / 100)); html.style.setProperty('--timer-scale', String(a.timerScale / 100)); html.style.setProperty('--wallpaper', a.wallpaper ? `url("${a.wallpaper}")` : 'none'); html.style.setProperty('--wallpaper-opacity', String(a.wallpaperOpacity / 100)); for (const [id, value] of Object.entries({ 'palette': a.palette, 'custom-accent': a.customAccent, 'ui-font': a.font === 'digital' ? 'mono' : a.font, 'timer-font': a.timerFont, 'background': a.background, 'custom-color': a.customColor, 'cube-scale': a.cubeScale, 'timer-scale': a.timerScale, 'wallpaper-opacity': a.wallpaperOpacity })) {
+    const updatePresets = () => { const presets = snapshot.settings.presets ?? []; $('preset-list').innerHTML = presets.map(p => `<div class="manage-row"><span><strong>${escape(p.name)}</strong>${p.secret ? ' <span class="secret-label">✦ Secret</span>' : ''}</span><button class="secondary" data-apply-preset="${escape(p.id)}">Appliquer</button>${p.secret ? '' : `<button class="text-btn danger" data-remove-preset="${escape(p.id)}">Supprimer</button>`}</div>`).join('') || '<p class="muted">Aucun preset enregistré.</p>'; };
+    const updateSessions = () => { updatePresets(); $('session-list').innerHTML = snapshot.sessions.map(s => `<div class="manage-row"><span><strong>${escape(s.name)}</strong><small>${snapshot.solves.filter(x => x.sessionId === s.id).length} solve(s)${s.id === snapshot.settings.sessionId ? ' · active' : ''}</small></span><button class="secondary" data-select-session="${escape(s.id)}" ${s.id === snapshot.settings.sessionId ? 'disabled' : ''}>Ouvrir</button><button class="text-btn danger" data-remove-session="${escape(s.id)}" ${snapshot.sessions.length === 1 ? 'disabled' : ''}>Supprimer</button></div>`).join(''); $('session').innerHTML = snapshot.sessions.map(s => `<option value="${escape(s.id)}">${escape(s.name)}</option>`).join(''); $('session').value = snapshot.settings.sessionId; };
+    const applyAppearance = () => { const a = snapshot.settings.appearance; const html = document.documentElement; html.dataset.font = a.font === 'digital' ? 'mono' : a.font; html.dataset.timerFont = a.timerFont; html.dataset.background = a.background; html.dataset.palette = a.palette; html.dataset.panelMotion = a.panelMotion; html.dataset.animatedWallpaper = String(isAnimatedWallpaper(a.wallpaper)); html.style.setProperty('--panel-color', a.panelColor || 'var(--surface)'); html.style.setProperty('--panel-opacity', a.panelOpacity + '%'); $('panel-color').value = a.panelColor || (snapshot.settings.theme === 'dark' ? '#29322c' : '#fffefa'); $('panel-motion').value = a.panelMotion; html.dataset.cubeMotion = a.cubeMotion ? 'on' : 'off'; $('cube-motion').value = html.dataset.cubeMotion; root.querySelectorAll('.palette-swatch[data-palette]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.palette === a.palette))); html.style.setProperty('--custom-bg', a.customColor); html.style.setProperty('--custom-accent', contrastAccent(a.customAccent, snapshot.settings.theme)); html.style.setProperty('--cube-scale', String(a.cubeScale / 100)); html.style.setProperty('--timer-scale', String(a.timerScale / 100)); html.style.setProperty('--wallpaper', a.wallpaper ? `url("${a.wallpaper}")` : 'none'); html.style.setProperty('--wallpaper-opacity', String(a.wallpaperOpacity / 100)); for (const [id, value] of Object.entries({ 'palette': a.palette, 'custom-accent': a.customAccent, 'ui-font': a.font === 'digital' ? 'mono' : a.font, 'timer-font': a.timerFont, 'background': a.background, 'custom-color': a.customColor, 'cube-scale': a.cubeScale, 'timer-scale': a.timerScale, 'wallpaper-opacity': a.wallpaperOpacity, 'panel-opacity': a.panelOpacity })) {
         $(id).value = String(value);
-    } for (const [id, value] of Object.entries({ 'cube-scale-value': a.cubeScale, 'timer-scale-value': a.timerScale, 'wallpaper-opacity-value': a.wallpaperOpacity }))
+    } for (const [id, value] of Object.entries({ 'cube-scale-value': a.cubeScale, 'timer-scale-value': a.timerScale, 'wallpaper-opacity-value': a.wallpaperOpacity, 'panel-opacity-value': a.panelOpacity }))
         $(id).textContent = value + ' %'; $('remove-wallpaper').disabled = !a.wallpaper; updateClock($('clock'), $('clock').dataset.time || '0.00'); updateClock(root.querySelector('.sample-clock'), '12.48'); };
     const applySettings = () => { document.documentElement.dataset.theme = snapshot.settings.theme; applyAppearance(); view.setView(snapshot.settings.view); monitor.setView(snapshot.settings.view); root.querySelectorAll('[data-cube-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cubeMode === snapshot.settings.view))); updateSessions(); };
     const renderStats = () => {
@@ -184,7 +199,8 @@ export async function mount(root, randomState) {
         else
             b.removeAttribute('aria-current');
     } if (name === 'training' && old !== name)
-        training?.enter(); };
+        training?.enter(); if (name === 'settings')
+        updateSessions(); };
     const hash = () => route(location.hash.slice(1) || 'timer');
     window.addEventListener('hashchange', hash);
     hash();
@@ -192,12 +208,19 @@ export async function mount(root, randomState) {
         $('free-tps').textContent = free; const active = mode === 'gan' ? ['running', 'confirming', 'finished'].includes(physical.phase) : mode === 'virtual' && ['running', 'finished'].includes(timer.state); const count = mode === 'gan' ? physical.moves.length : timer.moves.length; const rate = active ? turnsPerSecond(count, mode === 'gan' ? physical.elapsed(performance.now()) : timer.elapsed(performance.now())) : null; const tps = rate === null ? '—' : rate.toFixed(2), moves = active ? String(count) : '—'; if ($('live-tps').textContent !== tps)
         $('live-tps').textContent = tps; if ($('live-count').textContent !== moves)
         $('live-count').textContent = moves; };
-    const renderTimer = () => { $('page-timer').dataset.mode = mode; $('page-timer').dataset.phase = mode === 'gan' ? physical.phase : ''; $('page-timer').dataset.focus = String(mode === 'gan' && !!ganState && !busy && ['ready', 'running', 'confirming'].includes(physical.phase)); $('page-timer').dataset.synced = String(!!ganState); live(); $('virtual-mode').hidden = mode === 'gan'; $('connected-recenter').hidden = mode !== 'gan'; $('connected-recenter').disabled = !ganQ; if (mode === 'gan') {
+    const renderTimer = () => { $('mark-solved').disabled = busy || locked(); $('page-timer').dataset.mode = mode; $('page-timer').dataset.phase = mode === 'gan' ? physical.phase : ''; $('page-timer').dataset.focus = String(mode === 'gan' && !!ganState && !busy && ['ready', 'running', 'confirming'].includes(physical.phase)); $('page-timer').dataset.synced = String(!!ganState); live(); $('virtual-mode').hidden = mode === 'gan'; $('connected-recenter').hidden = mode !== 'gan'; $('connected-recenter').disabled = !ganQ; if (mode === 'gan') {
         const phase = physical.phase, running = phase === 'running', finishable = ['finished', 'interrupted'].includes(phase);
         $('clock').classList.toggle('running', running);
         updateClock($('clock'), formatTime(physical.elapsed(performance.now())));
-        $('timer-status').textContent = busy ? 'Génération du mélange…' : !ganState ? 'GAN · en attente de synchronisation' + (physical.reason ? ' — ' + physical.reason : '') : ({ waiting: physical.reason || 'Calcul de la mise en position…', guiding: 'Effectue le mélange guidé', ready: 'Prêt — tu peux commencer !', running: 'Résolution en cours', confirming: 'Vérification de la résolution…', finished: 'Résolution terminée', interrupted: physical.reason })[phase];
-        $('scramble').innerHTML = phase === 'guiding' ? physical.pending.map((m, i) => i === 0 ? `<strong class="next-turn">${escape(m)}</strong>` : escape(m)).join(' ') : escape(scramble.join(' '));
+        $('timer-status').textContent = busy ? 'Génération du mélange…' : !ganState ? 'GAN · en attente de synchronisation' + (physical.reason ? ' — ' + physical.reason : '') : ({ waiting: physical.guideDelayUntil && !physical.reason.startsWith('Calcul indisponible') ? '' : physical.reason || 'Calcul de la mise en position…', guiding: 'Effectue le mélange guidé', ready: 'Prêt — tu peux commencer !', running: 'Résolution en cours', confirming: 'Vérification de la résolution…', finished: 'Résolution terminée', interrupted: physical.reason })[phase];
+        if (phase === 'guiding' || phase === 'waiting' && physical.guideDelayUntil) {
+            renderGuide($('scramble'), physical);
+        }
+        else if (!['ready', 'running', 'confirming'].includes(phase) || !$('scramble').dataset.guideKey) {
+            delete $('scramble').dataset.guideKey;
+            $('scramble').textContent = phase === 'waiting' ? 'Calcul du trajet…' : scramble.join(' ');
+        }
+        ;
         $('start-stop').textContent = finishable ? 'Mélange suivant' : phase === 'waiting' ? 'Mise en position' : phase === 'guiding' ? 'Mélange en cours' : phase === 'ready' ? 'Prêt' : 'En cours';
         $('start-stop').disabled = busy || !ganState || !finishable;
         $('new-scramble').disabled = busy || locked() || !ganState;
@@ -205,11 +228,11 @@ export async function mount(root, randomState) {
         $('session').disabled = locked();
         $('cancel').hidden = !locked() && phase !== 'ready';
         $('move-panel').hidden = true;
-        $('timer-hint').textContent = phase === 'ready' ? 'Le chrono démarre au premier mouvement.' : phase === 'guiding' ? 'Suis le trajet vers le mélange cible · blanc dessus, vert devant.' : 'Chrono du GAN · fin confirmée par le cube';
+        $('timer-hint').textContent = phase === 'ready' ? 'Le chrono démarre au premier mouvement.' : phase === 'guiding' || phase === 'waiting' && physical.guideDelayUntil ? '' : 'Chrono du GAN · fin confirmée par le cube';
         return;
     } const running = timer.state === 'running'; $('clock').classList.toggle('running', running); updateClock($('clock'), formatTime(timer.elapsed(performance.now()))); $('timer-status').textContent = busy ? 'Génération du mélange…' : running ? 'Résolution en cours' : timer.state === 'finished' ? 'Résolution terminée' : timer.state === 'interrupted' ? 'Résolution annulée' : 'Prêt à résoudre'; $('start-stop').textContent = running ? (mode === 'virtual' ? 'En cours' : 'Arrêter') : timer.state === 'finished' ? 'Mélange suivant' : mode === 'virtual' ? 'Démarrer au premier mouvement' : 'Démarrer'; $('start-stop').disabled = busy || (mode === 'virtual' && timer.state !== 'finished'); $('new-scramble').disabled = busy || running; $('virtual-mode').disabled = busy || running; $('session').disabled = running; $('cancel').hidden = !running; $('move-panel').hidden = mode !== 'virtual'; $('virtual-mode').setAttribute('aria-pressed', String(mode === 'virtual')); $('timer-hint').textContent = mode === 'virtual' ? 'Tourne une face pour lancer le chrono · le cube résolu l’arrête' : 'Espace pour démarrer / arrêter · appui tactile sur Démarrer'; };
     async function newScramble() { if (busy || locked())
-        return; busy = true; renderTimer(); try {
+        return; busy = true; $('chrono-cfop').hidden = true; renderTimer(); try {
         if (randomState) {
             scramble = parseAlg(await randomState());
             scrambleKind = 'random-state';
@@ -222,7 +245,7 @@ export async function mount(root, randomState) {
     catch {
         scramble = randomTurns();
         scrambleKind = 'random-turns';
-    } $('scramble').textContent = scramble.join(' '); $('scramble-kind').textContent = scrambleKind === 'random-state' ? '· état aléatoire' : '· entraînement (non WCA)'; if (mode === 'gan') {
+    } delete $('scramble').dataset.guideKey; $('scramble').textContent = scramble.join(' '); $('scramble-kind').textContent = scrambleKind === 'random-state' ? '· état aléatoire' : '· entraînement (non WCA)'; if (mode === 'gan') {
         physical.begin(scramble, ganState);
         if (ganState)
             view.render(ganState);
@@ -236,6 +259,7 @@ export async function mount(root, randomState) {
         void newScramble();
         return;
     } activeSession = snapshot.settings.sessionId; if (timer.start(at)) {
+        notice('');
         renderTimer();
     } }
     function finish(at = performance.now()) { if (!timer.stop(at))
@@ -289,6 +313,8 @@ export async function mount(root, randomState) {
     window.addEventListener('keydown', keys);
     root.querySelectorAll('[data-cube-mode]').forEach(button => button.onclick = () => { const mode = button.dataset.cubeMode; if (mode !== '2d' && mode !== '3d')
         return; snapshot.settings.view = mode; applySettings(); void saves(); });
+    $('clock').onclick = () => { if (mode === 'manual' && timer.state === 'running')
+        finish(); };
     $('start-stop').onclick = toggle;
     $('cancel').onclick = () => { if (mode === 'gan') {
         physical.lost('Tentative annulée');
@@ -303,6 +329,9 @@ export async function mount(root, randomState) {
         $('gan-recenter').click();
     else
         view.resetOrientation(); };
+    $('mark-solved').onclick = () => { if (!connected || busy || locked())
+        return; if (!confirm('Le cube physique est-il entièrement résolu ? Ne le tourne pas pendant la synchronisation.'))
+        return; void diag.markSolved().then(ok => notice(ok ? 'Cube résolu : état confirmé par le GAN.' : 'Réinitialisation non confirmée. Vérifie le cube et réessaie.')); };
     $('device').onclick = () => { if (locked()) {
         notice('Termine ou annule la tentative avant de changer de connexion.');
         return;
@@ -318,9 +347,63 @@ export async function mount(root, randomState) {
         notice('Termine le solve avant de changer de session.');
         return;
     } const input = $('session-name'), name = input.value.trim(); if (!name)
-        return; const id = uuid(); snapshot.sessions.push({ id, name, createdAt: new Date().toISOString() }); snapshot.settings.sessionId = id; input.value = ''; refresh(); void saves(); notice('Session créée.'); };
+        return; const id = uuid(); snapshot.sessions.push({ id, name, createdAt: new Date().toISOString() }); snapshot.settings.sessionId = id; input.value = ''; const secret = name.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase() === 'nebula'; const unlocked = snapshot.settings.unlocked ?? (snapshot.settings.unlocked = []); if (secret && !unlocked.includes('aurora')) {
+        unlocked.push('aurora');
+        const p = { id: 'secret-aurora', name: 'Nébula', theme: 'dark', secret: 'aurora', appearance: { ...appearanceDefaults(), palette: 'violet', background: 'aurora', wallpaperOpacity: 55, panelColor: '#25203e', panelOpacity: 72, timerFont: 'terminal' } };
+        (snapshot.settings.presets ?? (snapshot.settings.presets = [])).push(p);
+        snapshot.settings.theme = p.theme;
+        snapshot.settings.appearance = structuredClone(p.appearance);
+        playPresetMusic();
+        notice('✦ Preset secret débloqué : Nébula !');
+    }
+    else
+        notice('Session créée.'); refresh(); void saves(); };
     root.addEventListener('click', e => { const target = e.target.closest('button'); if (!target)
-        return; const { nav, move, penalty, delete: del, detail } = target.dataset; if (nav) {
+        return; const d = target.dataset; if (d.selectSession || d.removeSession) {
+        if (locked()) {
+            notice('Termine la résolution avant de modifier les sessions.');
+            return;
+        }
+        const id = d.selectSession ?? d.removeSession;
+        if (d.removeSession) {
+            const session = snapshot.sessions.find(s => s.id === id);
+            if (!session || snapshot.sessions.length <= 1)
+                return;
+            const n = snapshot.solves.filter(s => s.sessionId === id).length;
+            if (!confirm(`Supprimer « ${session.name} » et ses ${n} résolution(s) ? Cette action est définitive.`))
+                return;
+            snapshot.sessions = snapshot.sessions.filter(s => s.id !== id);
+            snapshot.solves = snapshot.solves.filter(s => s.sessionId !== id);
+            if (snapshot.settings.sessionId === id)
+                snapshot.settings.sessionId = snapshot.sessions[0].id;
+        }
+        else if (snapshot.sessions.some(s => s.id === id))
+            snapshot.settings.sessionId = id;
+        refresh();
+        void saves();
+        return;
+    } if (d.applyPreset || d.removePreset) {
+        const presets = snapshot.settings.presets ?? [];
+        const p = presets.find(p => p.id === (d.applyPreset ?? d.removePreset));
+        if (!p)
+            return;
+        if (d.removePreset) {
+            if (p.secret || !confirm('Supprimer ce preset ?'))
+                return;
+            snapshot.settings.presets = presets.filter(x => x.id !== p.id);
+            updatePresets();
+        }
+        else {
+            stopPresetMusic();
+            snapshot.settings.appearance = structuredClone(p.appearance);
+            snapshot.settings.theme = p.theme;
+            applySettings();
+            if (p.secret)
+                playPresetMusic();
+        }
+        void saves();
+        return;
+    } const { nav, move, penalty, delete: del, detail } = target.dataset; if (nav) {
         location.hash = nav;
         return;
     } if (move)
@@ -368,9 +451,12 @@ export async function mount(root, randomState) {
             mountSolveReport($('history-detail'), s);
             if (s.moves.length)
                 mountReplay(s);
+            if (interfaceMotion()) {
+                panel.animate([{ maxHeight: '0px', opacity: 0, overflow: 'hidden', paddingTop: '0px', paddingBottom: '0px' }, { maxHeight: panel.scrollHeight + 'px', opacity: 1, overflow: 'hidden', paddingTop: getComputedStyle(panel).paddingTop, paddingBottom: getComputedStyle(panel).paddingBottom }], { duration: 280, easing: 'cubic-bezier(.22,.7,.25,1)' });
+            }
         }
     } });
-    function mountReplay(s) { const el = document.createElement('section'); el.className = 'replay'; el.innerHTML = '<h3>Relecture 3D</h3><div class="replay-cube"></div><p class="replay-info"></p><input class="replay-seek" type="range" min="0" value="0" aria-label="Position de la relecture"><div class="button-row"><button class="secondary replay-prev">Précédent</button><button class="primary replay-play">Lire</button><button class="secondary replay-next">Suivant</button><select class="replay-speed" aria-label="Vitesse"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>'; $('history-detail').append(el); const get = (sel) => el.querySelector(sel); const v = new CubeView(get('.replay-cube')), states = replayStates(s.scramble, s.moves), seek = get('.replay-seek'), play = get('.replay-play'); seek.max = String(s.moves.length); let i = 0; const show = (n, animate = false) => { const prev = i; i = Math.max(0, Math.min(s.moves.length, n)); seek.value = String(i); if (animate && i === prev + 1)
+    function mountReplay(s) { const el = document.createElement('section'); el.className = 'replay'; el.innerHTML = '<h3>Relecture 3D</h3><div class="replay-cube"></div><p class="replay-info"></p><input class="replay-seek" type="range" min="0" value="0" aria-label="Position de la relecture"><div class="replay-milestones"></div><div class="button-row"><button class="secondary replay-prev">Précédent</button><button class="primary replay-play">Lire</button><button class="secondary replay-next">Suivant</button><select class="replay-speed" aria-label="Vitesse"><option value="0.25">0,25×</option><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>'; $('history-detail').append(el); const get = (sel) => el.querySelector(sel); const v = new CubeView(get('.replay-cube')), states = replayStates(s.scramble, s.moves), seek = get('.replay-seek'), play = get('.replay-play'); seek.max = String(s.moves.length); let i = 0; const show = (n, animate = false) => { const prev = i; i = Math.max(0, Math.min(s.moves.length, n)); seek.value = String(i); if (animate && i === prev + 1)
         v.turn(s.moves[i - 1].move, states[i]);
     else
         v.render(states[i]); get('.replay-info').textContent = `${i}/${s.moves.length} · ${i ? s.moves[i - 1].move : 'Départ'} · ${i && s.moves[i - 1].estimated ? '≈ ' : ''}${formatTime(i ? s.moves[i - 1].tMs : 0)}`; }; const pause = () => { stopReplay(); play.textContent = 'Lire'; }; seek.oninput = () => { pause(); show(Number(seek.value)); }; get('.replay-prev').onclick = () => { pause(); show(i - 1); }; get('.replay-next').onclick = () => { pause(); show(i + 1, true); }; play.onclick = () => { if (replayFrame) {
@@ -382,7 +468,16 @@ export async function mount(root, randomState) {
         show(next, next === i + 1); if (i === s.moves.length) {
         pause();
         return;
-    } replayFrame = requestAnimationFrame(tick); }; replayFrame = requestAnimationFrame(tick); }; show(0); }
+    } replayFrame = requestAnimationFrame(tick); }; replayFrame = requestAnimationFrame(tick); }; const milestones = get('.replay-milestones'); const crossSelect = $('history-detail').querySelector('.cfop-cross'); const label = document.createElement('span'); label.className = 'muted'; label.textContent = 'Fin des étapes CFOP · temps écoulé'; const marks = document.createElement('div'); marks.className = 'replay-marks'; milestones.append(label, marks); const drawMarks = () => { marks.replaceChildren(); const r = analyzeSolve(s, crossSelect.value); milestones.hidden = !r.ok; if (!r.ok)
+        return; const a = r.analysis; for (const split of [a.cross, ...a.pairs, a.f2l, a.oll, a.pll]) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'secondary replay-marker';
+        b.textContent = split.label + ' · ' + (split.to && s.moves[split.to - 1].estimated ? '≈ ' : '') + formatTime(split.to ? s.moves[split.to - 1].tMs : 0);
+        b.title = 'Fin de ' + split.label;
+        b.onclick = () => { pause(); show(split.to); };
+        marks.append(b);
+    } }; crossSelect.addEventListener('change', drawMarks); drawMarks(); show(0); }
     function download(name, data, type) { const url = URL.createObjectURL(new Blob([data], { type })); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
     $('json-export').onclick = () => download('khube-backup.json', JSON.stringify(snapshot, null, 2), 'application/json');
     const csv = () => download('khube-solves.csv', exportCsv(snapshot.solves), 'text/csv;charset=utf-8');
@@ -409,6 +504,12 @@ export async function mount(root, randomState) {
     finally {
         input.value = '';
     } };
+    $('preset-form').onsubmit = e => { e.preventDefault(); const input = $('preset-name'), name = input.value.trim(); if (!name)
+        return; const presets = snapshot.settings.presets ?? (snapshot.settings.presets = []); if (presets.length >= 59) {
+        notice('Limite de presets atteinte.');
+        return;
+    } const p = { id: uuid(), name, theme: snapshot.settings.theme, appearance: structuredClone(snapshot.settings.appearance) }; presets.push(p); input.value = ''; updatePresets(); void saves(); notice('Preset enregistré.'); };
+    $('preset-stop-music').onclick = stopPresetMusic;
     const changeAppearance = (patch, save = true) => { try {
         snapshot.settings.appearance = validateAppearance({ ...snapshot.settings.appearance, ...patch });
         applyAppearance();
@@ -425,15 +526,19 @@ export async function mount(root, randomState) {
     $('custom-accent').oninput = e => changeAppearance({ customAccent: e.target.value, palette: 'custom' }, false);
     $('custom-accent').onchange = e => changeAppearance({ customAccent: e.target.value, palette: 'custom' });
     $('custom-color').onchange = e => changeAppearance({ customColor: e.target.value, background: 'custom' });
-    for (const [id, key] of [['cube-scale', 'cubeScale'], ['timer-scale', 'timerScale'], ['wallpaper-opacity', 'wallpaperOpacity']]) {
+    for (const [id, key] of [['cube-scale', 'cubeScale'], ['timer-scale', 'timerScale'], ['wallpaper-opacity', 'wallpaperOpacity'], ['panel-opacity', 'panelOpacity']]) {
         const input = $(id);
         input.oninput = () => changeAppearance({ [key]: Number(input.value) }, false);
         input.onchange = () => void saves();
     }
+    $('panel-motion').onchange = e => changeAppearance({ panelMotion: e.target.value });
+    $('panel-color').oninput = e => changeAppearance({ panelColor: e.target.value }, false);
+    $('panel-color').onchange = () => void saves();
+    $('panel-color-reset').onclick = () => changeAppearance({ panelColor: '' });
     $('wallpaper').onchange = async (e) => { const input = e.target; const file = input.files?.[0]; if (!file)
         return; try {
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 2 * 1024 * 1024)
-            throw Error('Image PNG, JPEG ou WebP de 2 Mio maximum.');
+        if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.type) || file.size > 2 * 1024 * 1024)
+            throw Error('Image PNG, JPEG, WebP ou GIF de 2 Mio maximum.');
         const bitmap = await createImageBitmap(file);
         bitmap.close();
         const reader = new FileReader();
@@ -490,11 +595,13 @@ export async function mount(root, randomState) {
             return;
         } if (mode === 'gan' && !busy) {
             if (deviceMs === null) {
-                physical.recoveredMove(move, state);
+                physical.recoveredMove(move, state, arrival);
             }
             else {
-                if (physical.phase === 'ready')
+                if (physical.phase === 'ready') {
                     activeSession = snapshot.settings.sessionId;
+                    notice('');
+                }
                 physical.move(move, state, deviceMs, arrival);
             }
             view.turn(move, state);
@@ -507,7 +614,7 @@ export async function mount(root, randomState) {
             view.setQuaternion(q); }, lost(reason) { freeTps.reset(); ganState = null; if (!connected)
             ganQ = null; if (page === 'training')
             training?.lost(reason); if (mode === 'gan' && !physical.recoverSetup())
-            physical.lost(reason); renderTimer(); }, battery(level) { $('cube-battery-level').textContent = level + ' %'; $('cube-battery-fill').setAttribute('width', String(17 * level / 100)); $('cube-battery').setAttribute('aria-label', 'Batterie du cube : ' + level + ' %'); $('cube-battery').classList.toggle('low', level <= 15); }, connection(value) { freeTps.reset(); connected = value; $('cube-battery').hidden = !value; $('cube-battery-level').textContent = '—'; $('cube-battery-fill').setAttribute('width', '0'); $('cube-battery').setAttribute('aria-label', 'Batterie du cube inconnue'); $('cube-battery').classList.remove('low'); $('device').classList.toggle('connected', value); $('device').title = value ? 'Cube connecté' : 'Connexion Bluetooth'; $('device').setAttribute('aria-label', value ? 'Cube connecté · gérer la connexion' : 'Connexion Bluetooth'); if (!value && mode === 'gan') {
+            physical.lost(reason); renderTimer(); }, battery(level) { $('cube-battery-level').textContent = level + ' %'; $('cube-battery-fill').setAttribute('width', String(17 * level / 100)); $('cube-battery').setAttribute('aria-label', 'Batterie du cube : ' + level + ' %'); $('cube-battery').classList.toggle('low', level <= 15); }, connection(value) { freeTps.reset(); connected = value; $('cube-battery').hidden = !value; $('mark-solved').hidden = !value; $('cube-battery-level').textContent = '—'; $('cube-battery-fill').setAttribute('width', '0'); $('cube-battery').setAttribute('aria-label', 'Batterie du cube inconnue'); $('cube-battery').classList.remove('low'); $('device').classList.toggle('connected', value); $('device').title = value ? 'Cube connecté' : 'Connexion Bluetooth'; $('device').setAttribute('aria-label', value ? 'Cube connecté · gérer la connexion' : 'Connexion Bluetooth'); if (!value && mode === 'gan') {
             ganState = null;
             ganQ = null;
             physical.lost('Connexion interrompue.');
@@ -548,9 +655,10 @@ export async function mount(root, randomState) {
     await newScramble();
     loop();
     // The test API is deliberately absent from the production UI.
-    return () => { feedback.dispose(); disposeMovable(); stopReplay(); training?.leave(); disposed = true; cancelAnimationFrame(frame); off(); diag.stop(); window.removeEventListener('hashchange', hash); window.removeEventListener('keydown', keys); };
+    return () => { feedback.dispose(); disposeMovable(); stopPresetMusic(); stopReplay(); training?.leave(); disposed = true; cancelAnimationFrame(frame); off(); diag.stop(); window.removeEventListener('hashchange', hash); window.removeEventListener('keydown', keys); };
 }
 function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, orientation, events) {
+    let resetCube = null;
     let device, epoch = 0, logFrame = 0, tickId = 0, batteryId = 0;
     let lines = [];
     try {
@@ -562,7 +670,7 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
         lines.splice(0, lines.length - 5000); if (!logFrame)
         logFrame = requestAnimationFrame(flushLog); };
     const service = '00000010-0000-fff7-fff6-fff5fff4fff0', notify = '0000fff6-0000-1000-8000-00805f9b34fb';
-    const stop = () => { epoch++; window.clearInterval(tickId); window.clearInterval(batteryId); device?.gatt?.disconnect(); status.textContent = 'Déconnecté'; events.connection(false); events.lost('Connexion interrompue.'); };
+    const stop = () => { resetCube = null; epoch++; window.clearInterval(tickId); window.clearInterval(batteryId); device?.gatt?.disconnect(); status.textContent = 'Déconnecté'; events.connection(false); events.lost('Connexion interrompue.'); };
     const connect = async () => {
         if (scan.disabled)
             return false;
@@ -601,6 +709,7 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
                 }
                 catch { }
             selected.addEventListener('gattserverdisconnected', () => { if (generation === epoch) {
+                resetCube = null;
                 epoch++;
                 window.clearInterval(tickId);
                 window.clearInterval(batteryId);
@@ -634,7 +743,7 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
                 try {
                     await send.call(command, data);
                     await pause(45);
-                    return;
+                    return true;
                 }
                 catch (error) {
                     if (generation !== epoch)
@@ -646,7 +755,7 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
                     await pause(65 * (attempt + 1));
                 }
             } }); commandQueue = job.catch(error => { if (generation === epoch)
-                write(label + ' indisponible · ' + String(error)); }); return commandQueue; };
+                write(label + ' indisponible · ' + String(error)); }); return job.catch(() => false); };
             const request = cipher && command && send ? (end, count) => { if (generation !== epoch || pendingHistory >= 2)
                 return; pendingHistory++; void sendCommand(ganHistoryCommand(end, count), 'Historique GAN').finally(() => { pendingHistory--; }); } : undefined;
             const batteryRequest = () => { if (!cipher || !command || !send || batteryQueued || pendingHistory || generation !== epoch)
@@ -677,11 +786,17 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
                     write('MOVE ' + event.move + ' · compteur ' + event.serial + ' · cube ' + (event.deviceMs === null ? 'horodatage inconnu' : event.deviceMs + ' ms'));
                     break;
             } }, 220, request);
+            let resetting = false, awaitingResetState = false, resetResolve = null;
+            resetCube = async () => { if (resetting || !cipher || !command || !send || generation !== epoch)
+                return false; resetting = true; awaitingResetState = false; stream.invalidate(); events.lost('Réinitialisation manuelle · attente du GAN'); status.textContent = 'Réinitialisation du cube…'; write('Réinitialisation manuelle demandée'); const finish = (ok) => { resetting = false; awaitingResetState = false; resetResolve = null; return ok; }; if (!await sendCommand(ganResetCommand(), 'Réinitialisation GAN') || generation !== epoch)
+                return finish(false); return new Promise(resolve => { let settled = false; const complete = (ok) => { if (settled)
+                return; settled = true; clearTimeout(timeout); resolve(finish(ok)); }; const timeout = window.setTimeout(() => complete(false), 4000); resetResolve = complete; awaitingResetState = true; void sendCommand(ganStateCommand(), 'État GAN').then(ok => { if (!ok)
+                complete(false); }); }); };
             // Queue both packets and expiry processing to avoid races with asynchronous AES decoding.
             let tickPending = false;
             tickId = window.setInterval(() => { if (generation === epoch && !tickPending) {
                 tickPending = true;
-                queue = queue.then(() => { if (generation === epoch)
+                queue = queue.then(() => { if (generation === epoch && !resetting)
                     stream.tick(performance.now()); }).catch(error => write('Erreur suivi · ' + String(error))).finally(() => { tickPending = false; });
             } }, 50);
             c.addEventListener('characteristicvaluechanged', e => { const value = e.target.value; if (!value || generation !== epoch)
@@ -702,6 +817,13 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
                 const q = orientation.update(packet.quaternion);
                 monitor.setQuaternion(q);
                 events.gyro(q);
+                return;
+            } if (resetting) {
+                if (awaitingResetState && packet.type === 'STATE' && isSolved(packet.state)) {
+                    stream.receive(packet, arrival);
+                    write('Réinitialisation confirmée par état résolu');
+                    resetResolve?.(true);
+                }
                 return;
             } stream.receive(packet, arrival); }).catch(error => { if (generation !== epoch)
                 return; write('Erreur traitement · ' + String(error)); if (++bad === 5)
@@ -730,7 +852,7 @@ function installDiagnostic(log, scan, disconnect, mac, monitor, status, moves, o
     };
     scan.onclick = () => void connect();
     disconnect.onclick = stop;
-    return { stop, connect };
+    return { stop, connect, markSolved: () => resetCube?.() ?? Promise.resolve(false) };
 }
 // Useful for deterministic integration tests and future guided scrambling.
 export function solvePath(scramble, state) { const path = inverse(scramble); if (!isSolved(applyAlg(state, path)))

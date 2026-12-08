@@ -66,9 +66,7 @@ with sync_playwright() as p:
         assert page.locator('#training-goal').count()==0
         assert page.locator('.algorithm-option').first.evaluate('el=>parseFloat(getComputedStyle(el).fontSize)>=15')
     page.set_viewport_size({'width':1366,'height':650})
-    page.locator('#nav-toggle').click()
-    assert page.evaluate("""()=>[...document.querySelectorAll('.sidebar nav button')].every(b=>{const r=b.getBoundingClientRect(),s=b.querySelector('svg').getBoundingClientRect();return s.width>=19&&s.height>=19&&s.left>=r.left&&s.right<=r.right&&s.top>=r.top&&s.bottom<=r.bottom})""")
-    page.locator('#nav-toggle').click()
+    assert page.evaluate("""()=>[...document.querySelectorAll('.header-nav button')].every(b=>{const r=b.getBoundingClientRect(),s=b.querySelector('svg').getBoundingClientRect();return s.width>=19&&s.height>=19&&s.left>=r.left&&s.right<=r.right&&s.top>=r.top&&s.bottom<=r.bottom})""")
     page.screenshot(path='/tmp/khube035-training-guiding.png',full_page=False)
     # Drive the setup using the literal instructions visible in the UI, not a precomputed path.
     # The independent map reflects physical centres when yellow is up and green is front.
@@ -94,10 +92,22 @@ with sync_playwright() as p:
             page.evaluate('emitState()')
             expect(page.locator('#training-status')).to_contain_text('Prêt')
         else:
-            page.evaluate('''()=>{const c=testCases.find(x=>x.id==='pll-T');for(const m of c.setup)emitMove(m);emitState();}''');expect(page.locator('#training-status')).to_contain_text('Prêt');
+            # The first setup turn has already been performed to trigger the next attempt.
+            # Follow visible route, which may be recalculated from that state.
+            for _ in range(120):
+                if 'Prêt' in page.locator('#training-status').inner_text(): break
+                next_turn=page.locator('#training-scramble .next-turn')
+                if not next_turn.count(): page.wait_for_timeout(50);continue
+                displayed=next_turn.inner_text();mapping=dict(zip('URFDLB','DLFURB'))
+                page.evaluate('m=>emitMove(m)',mapping[displayed[0]]+displayed[1:]);page.wait_for_timeout(30)
+            page.evaluate('emitState()');expect(page.locator('#training-status')).to_contain_text('Prêt');
         page.evaluate('''()=>{const c=testCases.find(x=>x.id==='pll-T');for(const m of cfopCore.physicalNotation(c.algorithms[0]))emitMove(m);emitState();}''');expect(page.locator('#training-status')).to_have_text('Terminé !');
         page.wait_for_function('n=>savedSnapshot?.training?.attempts?.length===n',arg=i+1)
-        if i<9: expect(page.locator('#training-status')).to_contain_text('surbrillance',timeout=3000)
+        if i<9:
+            page.wait_for_timeout(1000);expect(page.locator('#training-status')).to_have_text('Terminé !')
+            # The next physical move is part of the next setup, not the recorded attempt.
+            page.evaluate('''()=>{const c=testCases.find(x=>x.id==='pll-T');emitMove(c.setup[0]);}''')
+            expect(page.locator('#training-status')).to_contain_text('surbrillance',timeout=5000)
     assert page.evaluate('savedSnapshot.training.attempts.every(a=>a.caseId==="pll-T"&&a.verified&&a.success&&a.source==="gan"&&a.timeMs>0)');assert page.evaluate('savedSnapshot.solves.length')==0;expect(page.locator('.training-attempt')).to_have_count(10)
     page.locator('#training-back').click();page.locator('#device').click();page.locator('#ble-disconnect').click();expect(page.locator('#device')).not_to_have_class(re.compile('connected'));page.locator('[data-nav=training]').click();page.locator('[data-family=OLL]').click();page.locator('[data-case="oll-27"]').click();page.locator('#training-source').select_option('virtual');expect(page.locator('#training-status')).to_contain_text('Prêt');page.locator('#training-mode').select_option('memory');expect(page.locator('#training-mode-help')).to_contain_text('masqués');expect(page.locator('#training-alg-list')).to_contain_text('retrouver');page.locator('#training-reveal').click();expect(page.locator('.algorithm-option').first).to_be_visible();
     moves=page.evaluate('cfopCore.physicalNotation(testCases.find(c=>c.id==="oll-27").algorithms[0]).map(cfopCore.displayTurn)')
@@ -110,7 +120,7 @@ with sync_playwright() as p:
     assert not page.locator('#training-custom').is_visible()
     page.locator('.training-disclosure summary').first.click();expect(page.locator('#training-custom')).to_be_visible();page.locator('.training-disclosure summary').first.click()
     page.locator('.training-history-details summary').click();expect(page.locator('.training-attempt').first).to_be_visible();page.locator('.training-history-details summary').click()
-    page.locator('#training-progress').select_option('mastered');page.wait_for_function('savedSnapshot.training.preferences["f2l-1"].status==="mastered"');assert not errors,errors
+    page.locator('#training-progress').check();page.wait_for_function('savedSnapshot.training.preferences["f2l-1"].status==="mastered"');assert not errors,errors
     for width,height in [(1366,650),(1920,900),(1024,600),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         layout=page.evaluate("""()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {main:r('main').right,aside:r('.training-algorithms').right,workspace:r('#page-training').right,scroll:document.documentElement.scrollWidth,w:innerWidth}}""")
@@ -119,12 +129,10 @@ with sync_playwright() as p:
         if width>=900:
             assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),page.evaluate('({h:innerHeight,scroll:document.documentElement.scrollHeight})')
         if width>=900:
-            assert abs(layout['aside']-(width-12))<2,layout
+            assert page.locator('#training-alg-widget').bounding_box()['x']<20,layout
             assert page.evaluate('Math.abs(document.querySelector("#training-cube").getBoundingClientRect().left+document.querySelector("#training-cube").getBoundingClientRect().width/2-innerWidth/2)<2')
     page.set_viewport_size({'width':1366,'height':650})
-    page.locator('#nav-toggle').click()
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1&&Math.abs(document.querySelector("header").getBoundingClientRect().right-innerWidth)<2')
-    page.locator('#nav-toggle').click()
     page.screenshot(path='/tmp/khube-training-detail.png',full_page=True)
     # The stage must not move when either widget leaves its reserved rail.
     stage=lambda: page.locator('#training-cube').bounding_box()
@@ -142,5 +150,5 @@ with sync_playwright() as p:
     page.evaluate('async url=>{disposeApp();const m=await import(url);window.disposeApp=await m.mount(document.getElementById("app"),async()=>"U2");}',module(ROOT/'apps/web/src/app.js'));page.locator('[data-nav=training]').click();page.locator('[data-family=PLL]').click();page.locator('[data-case="pll-T"]').click();expect(page.locator('.training-attempt')).to_have_count(10);assert not errors,errors
     for name in ['stats','cube','settings','history']:
         page.locator('[data-nav='+name+']').click();expect(page.locator('#page-'+name)).to_be_visible();page.wait_for_function('Math.abs(document.querySelector("main").getBoundingClientRect().right-innerWidth)<2');assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
-    print('CFOP browser: all families and four F2L slots, direct Bluetooth, 10 verified synthetic GAN PLL attempts across counter rollover (including visible instructions in both frames and wrong-turn correction), OLL virtual, F2L manual, four viewport sizes, navigation collapse, preferences and simulated storage reload passed.')
+    print('CFOP browser: all families and four F2L slots, direct Bluetooth, 10 verified synthetic GAN PLL attempts with movement-triggered continuation across counter rollover (including visible instructions in both frames and wrong-turn correction), OLL virtual, F2L manual, four viewport sizes, navigation collapse, preferences and simulated storage reload passed.')
     browser.close()

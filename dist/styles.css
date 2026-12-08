@@ -129,7 +129,7 @@ html[data-panel-motion="off"]{--panel-duration:0ms}
 /* 0.2.5: measured JS panel animation, full-window header and compact chrono. */
 html[data-palette=custom]{--accent:var(--custom-accent);--accent-soft:color-mix(in srgb,var(--accent) 18%,var(--surface))}
 .custom-accent-label{grid-column:1/-1;display:flex;align-items:center;gap:12px}.custom-accent-label input{width:64px;height:40px;padding:4px}
-.rail-shell #rail-content,.rail-collapsed .rail-shell #rail-content{display:block;grid-template-rows:none;overflow:hidden;transition:none!important;height:auto;opacity:1;transform:none}
+.rail-shell #rail-content,.rail-collapsed .rail-shell #rail-content{display:block;grid-template-rows:none;overflow:hidden;transition:none;height:auto;opacity:1;transform:none}
 .rail-collapsed .rail-shell #rail-content{height:0}
 .rail-content-inner{overflow:hidden}
 .rail-head .icon-btn,.nav-toggle{border:0;background:transparent;font-size:23px}
@@ -173,7 +173,7 @@ html[data-palette=custom]{--accent:var(--custom-accent);--accent-soft:color-mix(
 .dragging-widget .drag-handle{cursor:grabbing}
 .stat-widget.floating-widget{position:fixed;z-index:5;width:clamp(155px,15vw,205px);padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px var(--shadow);margin:0;max-height:calc(100dvh - 64px);overflow:auto}
 .stat-widget.dragging-widget{z-index:6;user-select:none}
-.recent-content{overflow:hidden;height:auto;transition:none!important}
+.recent-content{overflow:hidden;height:auto;transition:none}
 .recent-collapsed .recent-content{height:0;pointer-events:none}
 .recent-times{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;counter-reset:solve}
 .recent-times li{font-family:var(--clock-font);font-size:15px;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;text-align:left;padding:2px 3px;color:var(--ink);border-radius:5px}
@@ -199,7 +199,7 @@ html[data-palette=custom]{--accent:var(--custom-accent);--accent-soft:color-mix(
 @media(max-width:420px){.recent-times{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Phase 2: panels are instant, no animation. */
-.sidebar,.sidebar nav,.sidebar nav button,.sidebar nav button span,.rail-content-inner,#rail-content,#recent-content,.timer-rail,.stat-widget{transition:none!important;animation:none!important}
+.sidebar,.sidebar nav,.sidebar nav button,.sidebar nav button span{transition:none!important;animation:none!important}
 .next-turn{color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 6px}.device.connected{color:var(--accent);border-color:var(--accent)}.replay{margin-top:20px}.replay-cube{height:270px;--size:150px}.replay-info{text-align:center}.replay-seek{width:100%!important}.replay .button-row{justify-content:center}.timer-actions{gap:6px}.timer-actions button{white-space:nowrap}
 /* 0.2.8 — focus mode and transient, physically rotating cubies. */
 #page-timer[data-focus=true] .scramble-block{visibility:hidden;pointer-events:none}
@@ -588,4 +588,213 @@ html[data-theme=light] .shell.practice-focus::after{background:radial-gradient(e
 @media(min-width:900px){
  #page-timer .timer-rail{max-height:calc(100dvh - 82px - var(--practice-scramble-line)*2);min-height:0}
  #page-timer .stat-widget:not(.floating-widget){min-height:32px;overflow:auto;scrollbar-width:thin}
+}
+
+/* 0.4.1: icon-only header navigation, a distraction-free practice scene. */
+.shell .header-nav{grid-column:1;grid-row:1;display:flex;align-items:center;gap:3px;justify-self:start;min-width:0;pointer-events:auto}
+.header-nav button{display:grid;place-items:center;min-width:36px;width:36px;height:40px;padding:0;border:0;background:transparent;color:var(--muted);border-radius:8px;flex:none}
+.header-nav button.active{background:var(--accent-soft);color:var(--accent)}
+.header-nav button:hover,.header-nav button:focus-visible{color:var(--accent)}
+.header-nav button svg{width:20px;height:20px}
+.shell.practice-focus .header-nav{display:none!important}
+.shell.practice-focus .head-session,.shell.practice-focus .view-switch,.shell.practice-focus .training-view-controls,.shell.practice-focus .timer-status,.shell.practice-focus .training-main #training-status,.shell.practice-focus .timer-actions,.shell.practice-focus .training-actions,.shell.practice-focus #timer-hint,.shell.practice-focus .training-top,.shell.practice-focus .training-options{visibility:hidden!important;pointer-events:none!important}
+.shell.practice-focus #recent-widget,.shell.practice-focus #training-alg-widget,.shell.practice-focus #training-stats,.shell.practice-focus .training-history-details,.shell.practice-focus #live-hint,.shell.practice-focus #last-line,.shell.practice-focus #metrics-widget .metric-card:not(:has(#live-tps,#free-tps)),.shell.practice-focus .training-live>div:not(:has(#training-tps,#training-free-tps)){display:none!important}
+.shell.practice-focus #metrics-widget #rail-content{height:auto!important;pointer-events:auto!important}
+.shell.practice-focus #training-stat-content[hidden]{display:block!important}
+.shell.practice-focus #notice{visibility:hidden}
+.shell.practice-focus #clock{cursor:pointer}
+/* Virtual face buttons remain operable; a manual training timer retains its stop button. */
+.shell.practice-focus #training-detail[data-mode=manual][data-phase=running] .training-actions{visibility:visible!important;pointer-events:auto!important}
+.chrono-cfop{width:min(100%,560px);margin:7px auto 0;padding:0 10px;text-align:center}
+.chrono-cfop[hidden]{display:none!important}.chrono-cfop-bar{display:flex;height:8px;overflow:hidden;border-radius:6px;gap:1px;background:var(--line)}.chrono-cfop-bar span{min-width:0}.chrono-cfop-labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:3px}.chrono-cfop-labels span{display:grid;gap:0;line-height:1.1}.chrono-cfop-labels small,.chrono-cfop-note{font-size:10px;color:var(--muted)}.chrono-cfop-labels strong{font:600 16px var(--clock-font)}.chrono-cfop-note{display:block;margin-top:3px}
+@media(min-width:900px){
+ .shell[data-page=timer] main,.shell[data-page=training]:has(#page-training[data-detail=true]) main{grid-column:2}
+ .shell:not([data-page=timer]):not(:has(#page-training[data-detail=true])),.shell[data-page=training]:not(:has(#page-training[data-detail=true])){grid-template-columns:minmax(0,1fr)!important}
+ .shell:not([data-page=timer]):not(:has(#page-training[data-detail=true])) main,.shell[data-page=training]:not(:has(#page-training[data-detail=true])) main{grid-column:1!important;min-width:0}
+ .shell:not([data-page=timer]):not(:has(#page-training[data-detail=true])) header,.shell[data-page=training]:not(:has(#page-training[data-detail=true])) header{width:100%!important;margin-inline:0!important}
+ #page-timer:has(#chrono-cfop:not([hidden])) .timer-center .cube-viewport{--size:clamp(72px,calc(var(--practice-cube-size)*.90),300px)!important}
+}
+@media(max-width:899px){
+ .shell{padding-bottom:env(safe-area-inset-bottom,0px)!important}
+ .shell header{display:grid;grid-template-columns:1fr auto;grid-template-rows:44px 42px;height:calc(86px + env(safe-area-inset-top,0px));min-height:calc(86px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 8px 0;gap:0;margin:0;width:100%;align-items:center}
+ .shell header .header-nav{grid-column:1/-1;grid-row:2;justify-self:start;gap:4px}.header-nav button{width:40px;min-width:40px;height:40px}
+ .shell header .head-session{grid-column:1;grid-row:1;justify-self:start;min-width:0;max-width:100%;gap:3px}.shell header .head-session select{max-width:110px;min-width:0}.shell header .head-session label{display:none}
+ .shell header .head-right{grid-column:2;grid-row:1;gap:2px;justify-self:end}.shell header .head-right button{min-width:32px;width:32px;padding:0}.shell header .head-right .cube-battery{font-size:10px;gap:2px}
+ .shell.practice-focus #recent-widget{display:none!important}
+}
+/* Keep the reserved scramble height but remove its content during any focus. */
+.shell.practice-focus #page-timer .scramble-block,.shell.practice-focus #page-training .training-setup{visibility:hidden!important;pointer-events:none!important}
+.shell.practice-focus #rail-toggle,.shell.practice-focus #training-stat-toggle{visibility:hidden;pointer-events:none}
+#page-timer:has(#chrono-cfop:not([hidden])) #timer-hint{display:none}
+.chrono-cfop-note{display:none}
+@media(min-width:900px){
+ #page-timer:has(#chrono-cfop:not([hidden])) .timer-center .cube-viewport{--size:var(--practice-cube-size)!important}
+}
+@media(min-width:900px) and (max-height:700px){
+ #page-timer:has(#chrono-cfop:not([hidden])) .timer-center .cube-viewport{--size:clamp(72px,calc(var(--practice-cube-size)*.90),300px)!important}
+}
+
+/* 0.4.2 — independent resizable chrono windows and stable guide feedback. */
+.widget-resize{display:none}
+@media(min-width:900px){
+ #page-timer .stat-widget{position:relative;padding-bottom:15px}
+ #page-timer .stat-widget.floating-widget{position:fixed;display:flex;flex-direction:column;overflow:hidden;padding-bottom:16px}
+ #page-timer .stat-widget.sized-widget{width:var(--widget-width);height:var(--widget-height);max-width:calc(100vw - 16px);min-height:0}
+ #page-timer .stat-widget.floating-widget .rail-head{flex:0 0 auto}
+ #page-timer .stat-widget.floating-widget #rail-content,#page-timer .stat-widget.floating-widget #recent-content{overflow:auto;min-height:0;scrollbar-width:thin}
+ #page-timer .widget-resize{display:block;position:absolute;bottom:0;right:1px;width:24px;height:20px;min-height:0;padding:0;border:0;background:transparent;color:var(--muted);cursor:nwse-resize;touch-action:none;font-size:16px;line-height:20px}
+ .rail-collapsed #page-timer #metrics-widget.sized-widget,.recent-collapsed #page-timer #recent-widget.sized-widget{height:auto;min-height:0}
+ .rail-collapsed #page-timer #metrics-widget .widget-resize,.recent-collapsed #page-timer #recent-widget .widget-resize,.shell.practice-focus #page-timer .widget-resize{display:none}
+ .shell.practice-focus #page-timer #metrics-widget.sized-widget{height:auto}
+}
+.next-turn{display:inline-block;font-size:1.28em;line-height:1;transform-origin:center;animation:guide-enter .18s ease-out;vertical-align:baseline}
+.next-turn[data-feedback=wrong],.next-turn[data-feedback=direction]{color:#e36b65;background:rgba(227,107,101,.15)}
+.guide-warning{font-size:.68em;font-weight:600;color:#e36b65;white-space:nowrap;margin-left:.45em}
+@keyframes guide-enter{from{transform:scale(.80);opacity:.55}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.next-turn{animation:none}}
+.cfop-time-labels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 6px;text-align:center}.cfop-time-labels span{display:grid;gap:3px}.cfop-time-labels strong{font-variant-numeric:tabular-nums;font-size:1.2rem}
+.replay-milestones{margin:8px 0 14px}.replay-milestones label{font-size:.85rem;color:var(--muted)}.replay-marks{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.replay-marker{font-size:.8rem;padding:6px 9px;font-variant-numeric:tabular-nums}
+
+/* 0.4.3 — independent panel appearance, scaled contents, compact modern cubies. */
+html[data-palette=sage]{--accent:#087b42;--accent-soft:#c9f5d9}html[data-theme=dark][data-palette=sage]{--accent:#4bf29a;--accent-soft:#174a35}
+html[data-palette=ocean]{--accent:#006cbd;--accent-soft:#d3efff}html[data-theme=dark][data-palette=ocean]{--accent:#45baff;--accent-soft:#143f65}
+html[data-palette=lavender]{--accent:#7940c9;--accent-soft:#ebd9ff}html[data-theme=dark][data-palette=lavender]{--accent:#c59aff;--accent-soft:#4a286c}
+html[data-palette=terracotta]{--accent:#b7460a;--accent-soft:#ffdfca}html[data-theme=dark][data-palette=terracotta]{--accent:#ff9855;--accent-soft:#633420}
+html[data-palette=graphite]{--accent:#475569;--accent-soft:#dfe7ef}html[data-theme=dark][data-palette=graphite]{--accent:#c3d3ee;--accent-soft:#354253}
+html[data-palette=rose]{--accent:#b91b65;--accent-soft:#ffd7e8}html[data-theme=dark][data-palette=rose]{--accent:#ff77bd;--accent-soft:#612541}
+html[data-palette=emerald]{--accent:#007c52;--accent-soft:#c3f5e0}html[data-theme=dark][data-palette=emerald]{--accent:#13e9a1;--accent-soft:#114c3a}
+html[data-palette=cobalt]{--accent:#2446cc;--accent-soft:#d9e3ff}html[data-theme=dark][data-palette=cobalt]{--accent:#839aff;--accent-soft:#283778}
+html[data-palette=violet]{--accent:#8126cc;--accent-soft:#ebd3ff}html[data-theme=dark][data-palette=violet]{--accent:#cb83ff;--accent-soft:#52276f}
+html[data-palette=coral]{--accent:#bb2938;--accent-soft:#ffdbde}html[data-theme=dark][data-palette=coral]{--accent:#ff797f;--accent-soft:#642c35}
+html[data-palette=amber]{--accent:#925300;--accent-soft:#ffe9b3}html[data-theme=dark][data-palette=amber]{--accent:#ffc14b;--accent-soft:#60451d}
+html[data-palette=teal]{--accent:#007681;--accent-soft:#c5f6f7}html[data-theme=dark][data-palette=teal]{--accent:#27e2ed;--accent-soft:#154a50}
+html[data-background=aurora] body:before{background:radial-gradient(ellipse at 18% 25%,#28b7db 0%,transparent 55%),radial-gradient(ellipse at 83% 70%,#8748f6 0%,transparent 57%),radial-gradient(ellipse at 25% 80%,#15ce93 0%,transparent 58%);background-size:150% 150%;opacity:var(--wallpaper-opacity);animation:aurora-drift 20s ease-in-out infinite alternate}
+@keyframes aurora-drift{from{background-position:0% 0%}to{background-position:100% 100%}}
+@media(prefers-reduced-motion:reduce){html[data-background=aurora] body:before{animation:none}html[data-animated-wallpaper=true] body:after{background-image:none}}
+#page-timer .stat-widget,#page-training .training-widget,#page-training .training-widget.floating-widget{background:color-mix(in srgb,var(--panel-color,var(--surface)) var(--panel-opacity,85%),transparent);border-radius:12px;padding:8px 10px 12px;color:var(--ink)}
+#page-timer .stat-widget.sized-widget{--widget-scale:1}
+#page-timer .stat-widget.sized-widget .rail-head span{font-size:calc(10px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .metric-card span{font-size:calc(11px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .metric-card strong{font-size:calc(23px * var(--widget-scale));line-height:1.13}
+#page-timer .stat-widget.sized-widget .rail-metrics{gap:calc(6px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget #live-hint,#page-timer .stat-widget.sized-widget #last-line{font-size:calc(10px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .recent-times li{font-size:calc(15px * var(--widget-scale));padding:calc(2px * var(--widget-scale)) calc(3px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .recent-times small{font-size:calc(9px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .recent-times{gap:calc(4px * var(--widget-scale)) calc(8px * var(--widget-scale))}
+/* Use the same sticker inset for the flat face planes and the animated cubies. */
+.cube-face{gap:2px;padding:1px;border:0;border-radius:4px}
+.cube-face .sticker,.turn-cubie-face .sticker{border-radius:4px;box-shadow:inset 0 0 0 1px #ffffff18,inset 0 -1px 2px #00000012}
+.turn-cubie-face{border:0;padding:1px}
+#scramble>span,#training-scramble>span{display:inline-block}
+.solve-complete-feedback{position:fixed;z-index:29;bottom:22px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid var(--accent);border-radius:999px;background:var(--surface);color:var(--accent);box-shadow:0 3px 20px var(--shadow);font-size:14px;animation:solve-confirm 1.6s ease both}
+.solve-check{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent);color:var(--bg);font-size:15px;line-height:1}
+@keyframes solve-confirm{0%{opacity:0;transform:translate(-50%,8px) scale(.93)}15%,82%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-4px) scale(1)}}
+@media(max-width:720px){.solve-complete-feedback{bottom:calc(68px + env(safe-area-inset-bottom,0px))}}
+@media(prefers-reduced-motion:reduce){.solve-complete-feedback{animation:none}.next-turn{animation:none}}
+
+/* 0.4.4 — consistent, smaller widget typography and separate resize axes. */
+#page-timer .stat-widget{--widget-scale:1}
+#page-timer .stat-widget .rail-head span{font-size:calc(10px * var(--widget-scale))}
+#page-timer .stat-widget .metric-card span{font-size:calc(10px * var(--widget-scale))}
+#page-timer .stat-widget .metric-card strong{font-size:calc(18px * var(--widget-scale));line-height:1.15}
+#page-timer .stat-widget .recent-times li{font-size:calc(12px * var(--widget-scale))}
+#page-timer .stat-widget .recent-times small{font-size:calc(8px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .metric-card strong{font-size:calc(18px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .metric-card span{font-size:calc(10px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .recent-times li{font-size:calc(12px * var(--widget-scale))}
+#page-timer .stat-widget.sized-widget .recent-times small{font-size:calc(8px * var(--widget-scale))}
+@media(min-width:900px){
+ #page-timer .widget-resize-x{top:12px;bottom:24px;right:0;width:8px;height:auto;cursor:ew-resize}
+ #page-timer .widget-resize-y{bottom:0;left:8px;right:26px;height:7px;width:auto;cursor:ns-resize}
+}
+.widget-animating{overflow:hidden!important}
+.cube-face{gap:3px;padding:1.5px}
+.turn-cubie-face{padding:1.5px}
+/* The guide uses WAAPI only, so a CSS keyframe cannot compete with the same transform. */
+.next-turn{animation:none!important}
+.shell::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:20;background:radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(0,0,0,.12) 65%,rgba(0,0,0,.52) 100%);opacity:0;transition:opacity 180ms ease;box-shadow:none}
+.shell.practice-focus::after,.shell.focus-entering::after{opacity:1}
+html[data-theme=light] .shell::after{background:radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(0,0,0,.08) 65%,rgba(0,0,0,.31) 100%)}
+html[data-panel-motion=off] .shell::after{transition:none}
+/* Keep the outgoing scramble and controls visible until their fade is complete. */
+.shell.focus-entering #page-timer[data-focus=true] .scramble-block,.shell.focus-entering #page-timer[data-focus=true] .view-switch,.shell.focus-entering #page-timer[data-focus=true] #start-stop,.shell.focus-entering #page-training[data-detail=true] #training-detail[data-focus=true] .training-setup{visibility:visible}
+.shell.focus-entering .header-nav,.shell.focus-entering .head-session,.shell.focus-entering .scramble-block,.shell.focus-entering .timer-actions,.shell.focus-entering .training-options,.shell.focus-entering .view-switch,.shell.focus-entering .training-view-controls,.shell.focus-entering #recent-widget,.shell.focus-entering #training-alg-widget{pointer-events:none}
+
+@media(prefers-reduced-motion:reduce){html[data-panel-motion=auto] .shell::after{transition:none}}
+#page-training .training-stats strong{font-size:18px}
+
+/* 0.4.5 — legible statistic hierarchy and two-dimensional responsive fitting. */
+#page-timer .stat-widget .rail-head span{font-size:12px;font-weight:650;letter-spacing:.015em;color:var(--ink)}
+#page-timer .stat-widget .metric-card span{font-size:12px;font-weight:600;line-height:1.2;color:var(--ink);letter-spacing:.015em}
+#page-timer .stat-widget .metric-card strong{font-size:18px;font-weight:650;line-height:1.15;color:var(--ink)}
+#page-timer .stat-widget .rail-metrics{gap:5px}
+#page-timer .rail-metrics .metric-card{padding:3px 0;gap:2px;min-width:0}
+#page-timer .stat-widget .recent-times li{font-size:13px;font-weight:550;line-height:1.3}
+#page-timer .stat-widget .recent-times small{font-size:10px;color:var(--ink)}
+#page-timer .stat-widget .recent-times li.latest{color:var(--accent);font-weight:650}
+#page-training .training-stats small,#page-training .training-live small{font-size:12px;font-weight:600;color:var(--ink)}
+@media(min-width:900px){
+ #page-timer .stat-widget.sized-widget .rail-head span{font-size:12px;line-height:1.2}
+ #page-timer .stat-widget.sized-widget .rail-metrics,#page-timer .stat-widget.sized-widget .recent-times{grid-template-columns:repeat(var(--widget-columns,1),minmax(0,1fr));gap:calc(6px * var(--widget-scale))}
+ #page-timer .stat-widget.sized-widget .metric-card{padding:calc(2px * var(--widget-scale)) 0;gap:calc(2px * var(--widget-scale))}
+ #page-timer .stat-widget.sized-widget .metric-card span{font-size:calc(12px * var(--widget-scale));overflow-wrap:anywhere}
+ #page-timer .stat-widget.sized-widget .metric-card strong{font-size:calc(18px * var(--widget-scale));overflow-wrap:anywhere}
+ #page-timer .stat-widget.sized-widget .recent-times li{font-size:calc(13px * var(--widget-scale));padding:calc(3px * var(--widget-scale)) 2px;text-align:center;white-space:normal;overflow-wrap:anywhere}
+ #page-timer .stat-widget.sized-widget .recent-times small{font-size:calc(10px * var(--widget-scale))}
+ #page-timer .stat-widget.sized-widget #live-hint,#page-timer .stat-widget.sized-widget #last-line{font-size:10px;line-height:1.25}
+ #page-timer .stat-widget.floating-widget #rail-content,#page-timer .stat-widget.floating-widget #recent-content{overflow-x:hidden;overflow-y:auto;scrollbar-width:thin}
+ #page-timer .stat-widget.sized-widget .rail-content-inner{overflow:visible}
+ #page-timer .stat-widget .widget-resize-x:hover,#page-timer .stat-widget .widget-resize-y:hover{background:color-mix(in srgb,var(--accent) 25%,transparent)}
+}
+/* Allow long scramble sequences to scroll without a visible track, including during WAAPI transforms. */
+#page-timer .scramble-line p,#page-training[data-detail=true] #training-detail .scramble-line p{scrollbar-width:none;-ms-overflow-style:none;overflow-x:hidden;overflow-y:auto}
+#page-timer .scramble-line p::-webkit-scrollbar,#page-training[data-detail=true] #training-detail .scramble-line p::-webkit-scrollbar{display:none;width:0;height:0}
+/* 0.4.6 — explicit mastery and isolated algorithm playback. */
+#page-training[data-detail=true] #training-back{color:var(--ink);background:var(--accent-soft);border:1px solid var(--accent);border-radius:9px;font-size:13px;font-weight:650;padding:9px 12px;min-height:38px;white-space:normal}
+#page-training[data-detail=true] #training-back:hover{color:var(--accent);background:var(--surface)}
+#training-cards .training-card.learned{background:color-mix(in srgb,#22c55e 16%,var(--surface));outline:1px solid #22c55e;outline-offset:-1px}
+#training-cards .training-learned,#training-cards .training-pool{display:flex;align-items:center;justify-content:center;gap:6px;line-height:1.4;font-size:12px;padding:4px 0;color:var(--ink)}
+.training-learned input{accent-color:#22c55e}.training-card.learned .training-learned{font-weight:700;color:var(--ink)}
+#page-training .algorithm-option{position:relative;padding-right:25px}.algorithm-play{position:absolute;right:7px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:18px}
+.algorithm-preview{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 16px 70px #0007;text-align:center}
+.algorithm-preview::backdrop{background:#0009}.preview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.preview-head h2{font-size:19px;margin:0}.preview-head button{font-size:25px}.algorithm-preview #preview-cube{--size:clamp(100px,24vh,195px);height:calc(var(--size)*1.8 + 6px);margin:0 auto}.algorithm-preview #preview-notation{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;font:600 16px var(--clock-font);padding:8px 0}.algorithm-preview #preview-notation span{padding:3px 4px;border-radius:4px}.algorithm-preview #preview-notation .current{background:var(--accent-soft);color:var(--accent)}.algorithm-preview #preview-seek{width:100%;margin:12px 0;accent-color:var(--accent)}.preview-controls{display:flex;justify-content:center;align-items:center;gap:6px;flex-wrap:wrap}.preview-controls label{display:flex;align-items:center;gap:5px;font-size:12px}.algorithm-preview #preview-position{margin:10px 0 0}
+/* 0.4.7 — training review, local presets and session manager. */
+.algorithm-star{color:#eab308;font-size:1.05em;flex:none;margin-right:.25em}
+#training-random{margin:8px 0 12px;font-weight:650}
+.manage-list{display:grid;gap:8px;margin:12px 0}
+.manage-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.manage-row>span:first-child{flex:1;min-width:120px;overflow-wrap:anywhere}
+.manage-row small{display:block;color:var(--muted);font-size:.8rem;margin-top:3px}
+.secret-label{color:var(--accent);font-size:.8rem}
+#preset-form,#session-form{display:flex;gap:8px;flex-wrap:wrap}
+#preset-form input,#session-form input{flex:1;min-width:140px}
+html[data-font=humanist]{--ui-font:"Segoe UI",Calibri,sans-serif}
+html[data-font=serif]{--ui-font:"Times New Roman",Times,serif}
+html[data-font=georgia]{--ui-font:Georgia,serif}
+html[data-font=condensed]{--ui-font:"Arial Narrow","Roboto Condensed",Arial,sans-serif}
+html[data-font=terminal]{--ui-font:"Courier New",monospace}
+html[data-font=wide]{--ui-font:Verdana,sans-serif}
+html[data-timer-font=humanist]{--clock-font:"Segoe UI",Calibri,sans-serif}
+html[data-timer-font=serif]{--clock-font:"Times New Roman",Times,serif}
+html[data-timer-font=georgia]{--clock-font:Georgia,serif}
+html[data-timer-font=condensed]{--clock-font:"Arial Narrow","Roboto Condensed",Arial,sans-serif}
+html[data-timer-font=terminal]{--clock-font:"Courier New",monospace}
+html[data-timer-font=wide]{--clock-font:Verdana,sans-serif}
+@media(min-width:900px){
+ #page-training[data-detail=true] #training-alg-widget:not(.floating-widget){position:fixed;left:12px;right:auto;top:calc(70px + var(--practice-scramble-line)*2 + 92px);width:var(--training-panel-width);max-height:calc(100dvh - 220px);z-index:4}
+ #page-training #training-alg-widget.sized-widget{width:var(--widget-width);height:var(--widget-height);max-height:calc(100dvh - 62px);max-width:calc(100vw - 16px);min-height:0;display:flex;flex-direction:column}
+ #page-training #training-alg-widget.sized-widget:has(#training-alg-toggle[aria-expanded=false]){height:auto;min-height:0}
+ #page-training #training-alg-widget.sized-widget #training-alg-content{flex:1;min-height:0;overflow:auto}
+ #page-training #training-alg-widget.sized-widget .algorithm-option{font-size:calc(16px * var(--widget-scale));overflow-wrap:anywhere}
+ #page-training #training-alg-widget.sized-widget .widget-resize{display:block}
+ .shell.practice-focus #training-alg-widget.sized-widget{display:none!important}
+}
+@media(min-width:900px){
+ #page-training[data-detail=true] .training-top{top:64px;bottom:auto;width:var(--training-panel-width);left:12px;min-height:145px;justify-content:flex-start}
+ #page-training[data-detail=true] #training-alg-widget:not(.floating-widget){top:224px;max-height:calc(100dvh - 236px)}
+ #page-training[data-detail=true] #training-alg-widget{padding-bottom:18px}
+ #page-training[data-detail=true] #training-alg-widget .widget-resize{display:block;position:absolute;bottom:0;right:1px;width:24px;height:20px;min-height:0;padding:0;border:0;background:transparent;color:var(--muted);cursor:nwse-resize;touch-action:none;font-size:16px;line-height:20px}
+ #page-training[data-detail=true] #training-alg-widget .widget-resize-x{top:12px;bottom:24px;right:0;width:8px;height:auto;cursor:ew-resize}
+ #page-training[data-detail=true] #training-alg-widget .widget-resize-y{bottom:0;left:8px;right:26px;height:7px;width:auto;cursor:ns-resize}
+ #page-training[data-detail=true] #training-alg-widget:has(#training-alg-toggle[aria-expanded=false]) .widget-resize{display:none}
 }

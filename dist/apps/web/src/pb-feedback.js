@@ -1,6 +1,6 @@
 /** Celebration and completion feedback, isolated from the solve state machine. */
 export function recordFeedback(_root, toast, message, dismiss) {
-    let audio = null, timeout = 0, motion = null, confetti = null, custom = '', buffer = null, decode = null, source = null;
+    let audio = null, timeout = 0, motion = null, confetti = null, custom = '', buffer = null, decode = null, source = null, completion = null, completionTimer = 0;
     const key = 'khube.pbSound';
     try {
         custom = localStorage.getItem(key) ?? '';
@@ -75,7 +75,10 @@ export function recordFeedback(_root, toast, message, dismiss) {
         p.style.setProperty('--delay', `${Math.random() * 100}ms`);
         layer.append(p);
     } };
-    const celebrate = (text) => { hide(); message.textContent = text; toast.hidden = false; try {
+    const clearCompletion = () => { clearTimeout(completionTimer); completion?.remove(); completion = null; };
+    const complete = () => { clearCompletion(); const el = document.createElement('div'); el.className = 'solve-complete-feedback'; el.setAttribute('role', 'status'); el.innerHTML = '<span class="solve-check" aria-hidden="true">✓</span><strong>Cube résolu</strong>'; document.body.append(el); completion = el; completionTimer = window.setTimeout(clearCompletion, 1600); if (audio?.state === 'suspended')
+        void audio.resume().catch(() => { }); notes([659.25, 880], .06); };
+    const celebrate = (text) => { clearCompletion(); hide(); message.textContent = text; toast.hidden = false; try {
         if (typeof toast.animate === 'function' && !matchMedia('(prefers-reduced-motion: reduce)').matches)
             motion = toast.animate([{ opacity: 0, transform: 'translate(-50%, 10px) scale(.97)' }, { opacity: 1, transform: 'translate(-50%, 0) scale(1)' }], { duration: 240, easing: 'ease-out' });
     }
@@ -86,8 +89,7 @@ export function recordFeedback(_root, toast, message, dismiss) {
             throw Error('Effet sonore : 15 secondes maximum.'); const data = await new Promise((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(Error('Lecture audio impossible')); reader.readAsDataURL(file); }); localStorage.setItem(key, data); custom = data; buffer = b; decode = Promise.resolve(b); }, resetSound() { try {
             localStorage.removeItem(key);
         }
-        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); celebrate('Aperçu de la célébration du record personnel.'); }, complete() { if (audio?.state === 'suspended')
-            void audio.resume().catch(() => { }); notes([659.25, 880], .06); }, show(ms) { const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(ms / 1000); celebrate(`Vous avez battu votre ancien record de ${seconds} seconde${ms >= 2000 ? 's' : ''} !`); }, dispose() { hide(); try {
+        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); celebrate('Aperçu de la célébration du record personnel.'); }, complete, show(ms) { const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(ms / 1000); celebrate(`Vous avez battu votre ancien record de ${seconds} seconde${ms >= 2000 ? 's' : ''} !`); }, dispose() { clearCompletion(); hide(); try {
             source?.stop();
         }
         catch { } window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('click', unlock, true); window.removeEventListener('keydown', unlock, true); dismiss.removeEventListener('click', hide); if (audio)

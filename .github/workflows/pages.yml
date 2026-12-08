@@ -1,0 +1,61 @@
+name: Build and publish Khûbe
+on:
+  push:
+    branches-ignore: [dist]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: khube-pages-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      # The autonomous build only requires TypeScript, not the optional React workspace.
+      - name: Install pinned compiler
+        run: npm install --global typescript@5.8.3
+      - name: Clean build and tests
+        run: |
+          rm -rf dist
+          npm test
+          touch dist/.nojekyll
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: khube-dist
+          path: dist/
+          include-hidden-files: true
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: khube-dist
+          path: ${{ runner.temp }}/khube-output
+      - name: Publish static output to dist branch
+        env:
+          OUTPUT: ${{ runner.temp }}/khube-output
+        run: bash scripts/publish-dist.sh
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/khube-output
+      - name: Deploy GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
