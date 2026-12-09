@@ -52,7 +52,7 @@ with sync_playwright() as p:
     expect(page.locator('[data-family=OLL]')).to_have_text('1 LOOK OLL')
     expect(page.locator('[data-family=PLL]')).to_have_text('1 LOOK PLL')
     page.locator('[data-family=F2L]').click();expect(page.locator('.training-card-open svg.f2l-diagram')).to_have_count(41)
-    expect(page.locator('#training-catalog-note')).to_be_visible()
+    expect(page.locator('#training-catalog-note')).to_have_count(0)
     for slot in ['FL','BL','BR','FR']:
         page.locator('#training-slot').select_option(slot);expect(page.locator('[data-case]')).to_have_count(41)
         assert page.locator('[data-case]').first.get_attribute('data-case')==('f2l-1' if slot=='FR' else 'f2l-1-'+slot.lower())
@@ -113,7 +113,7 @@ with sync_playwright() as p:
     moves=page.evaluate('cfopCore.physicalNotation(testCases.find(c=>c.id==="oll-27").algorithms[0]).map(cfopCore.displayTurn)')
     for m in moves: page.locator('[data-training-turn="'+m+'"]').click()
     expect(page.locator('#training-status')).to_have_text('Terminé !');page.wait_for_function('savedSnapshot.training.attempts.length===11');
-    page.locator('#training-back').click();page.locator('[data-family=F2L]').click();page.locator('[data-case="f2l-1"]').click();page.locator('#training-source').select_option('manual');page.locator('#training-manual').click();page.wait_for_timeout(120);page.locator('#training-manual').click();expect(page.locator('#training-status')).to_have_text('Terminé !');page.wait_for_function('savedSnapshot.training.attempts.length===12');assert page.evaluate('savedSnapshot.training.attempts.at(-1).verified===false');
+    page.locator('#training-back').click();page.locator('[data-family=F2L]').click();page.locator('[data-case="f2l-1"]').click();page.locator('#training-source').select_option('manual');page.locator('#training-clock').click();page.keyboard.press('Space');page.wait_for_timeout(120);page.locator('#training-clock').click();page.keyboard.press('Space');expect(page.locator('#training-status')).to_have_text('Terminé !');page.wait_for_function('savedSnapshot.training.attempts.length===12');assert page.evaluate('savedSnapshot.training.attempts.at(-1).verified===false');
     expect(page.locator('#training-title')).to_have_text('F2L')
     assert not page.locator('#training-next-mode').is_visible()
     page.locator('.training-extra summary').click();expect(page.locator('#training-next-mode')).to_be_visible();page.locator('.training-extra summary').click()
