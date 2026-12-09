@@ -26,14 +26,15 @@ export function caseGoalReached(s:CubeState,c:AlgCase){return c.goal==='pair'?fi
 const orientationKey=(s:CubeState)=>{const a=applyMove(s,'z2');return a.filter(t=>t.color==='D').map(t=>`${t.p.join(',')}:${t.n.join(',')}`).sort().join(';');};
 export function ollKey(s:CubeState){return ['','D','D2',"D'"].map(m=>orientationKey(m?applyMove(s,m):s)).sort()[0]!;}
 // Canonical PLL orbit under pre/post AUF (top-layer alignment).
-export function pllKey(s:CubeState){const keys:string[]=[];for(const a of ['','D','D2',"D'"])for(const b of ['','D','D2',"D'"]){let t=a?applyMove(s,a):s;if(b){ // Relabel side colours: equivalent view of the last-layer permutation.
+function pllOrbit(s:CubeState){const keys:string[]=[];for(const a of ['','D','D2',"D'"])for(const b of ['','D','D2',"D'"]){let t=a?applyMove(s,a):s;if(b){ // Relabel side colours: equivalent view of the last-layer permutation.
  
  // Relabel all colours and rotate whole cube back to fixed centres, then AUF.
  // Instead rotate around the vertical axis and relabel to preserve centres.
  const rot=b.replace('D','y');t=applyMove(t,rot);const centres=new Map<Face,Face>();for(const st of t)if(st.p.filter(v=>v!==0).length===1)centres.set(st.color,faceAt(st.n));t=t.map(st=>({...st,color:centres.get(st.color)!}));
- }keys.push(signature(t));}return keys.sort()[0]!;}
-function pairPieces(s:CubeState){const pieces=new Map<string,CubeState[number][]>();for(const t of s){const k=t.p.join(',');const group=pieces.get(k)??[];group.push(t);pieces.set(k,group);}return [...pieces.values()].filter(g=>['FL','FLU'].includes(g.map(t=>t.color).sort().join('')));}
-function pairKey(s:CubeState){return pairPieces(s).flat().map(t=>`${t.color}:${t.p.join(',')}:${t.n.join(',')}`).sort().join(';');}
+ }keys.push(signature(t));}return [...new Set(keys)].sort();}
+export function pllKey(s:CubeState){return pllOrbit(s)[0]!;}
+function pairPieces(s:CubeState,colors:readonly string[]=['FL','FLU']){const pieces=new Map<string,CubeState[number][]>();for(const t of s){const k=t.p.join(',');const group=pieces.get(k)??[];group.push(t);pieces.set(k,group);}return [...pieces.values()].filter(g=>colors.includes(g.map(t=>t.color).sort().join('')));}
+function pairKey(s:CubeState,colors?:readonly string[]){return pairPieces(s,colors).flat().map(t=>`${t.color}:${t.p.join(',')}:${t.n.join(',')}`).sort().join(';');}
 function compact(path:readonly string[]){const result:string[]=[];for(const m of path){const last=result.at(-1),count=(x:string)=>x.endsWith('2')?2:x.endsWith("'")?3:1;if(last&&last[0]===m[0]){result.pop();const n=(count(last)+count(m))%4;if(n)result.push(m[0]!+(n===1?'':n===2?'2':"'"));}else result.push(m);}return result;}
 const f2lKey=(s:CubeState)=>['','D','D2',"D'"].map(m=>pairKey(m?applyMove(s,m):s)).sort()[0]!;
 const otherSlots=(s:CubeState)=>s.filter(t=>t.p[1]>=0&&!(t.p[0]===-1&&t.p[2]===1)).every(t=>t.color===faceAt(t.n));
@@ -49,3 +50,20 @@ const pllData:Record<string,string[]>={Ua:["R U R' U R' U' R2 U' R' U R' U R","M
 function makeCase(family:Family,id:string,goal:Goal,algorithms:string[],group:string):AlgCase{const setup=inverse(physicalNotation(algorithms[0]!));const state=applyAlg(solved(),setup);const valid=[algorithms[0]!];for(const alg of algorithms.slice(1)){let match:string|undefined;outer:for(const y of ['','y','y2',"y'"])for(const u of ['','U','U2',"U'"])for(const v of ['','U','U2',"U'"]){const candidate=[u,y,alg,v].filter(Boolean).join(' ');if(goalReached(applyAlg(state,physicalNotation(candidate)),goal)){match=candidate;break outer;}}if(match&&!valid.includes(match))valid.push(match);}return {id,name:family==='PLL'?id.replace('pll-','')+' Perm':id.toUpperCase().replace('-',' '),family,goal,group,algorithms:valid,setup,state};}
 export function catalog():AlgCase[]{const primary=f2lCases().map(c=>({...c,slot:'FR' as const}));const f:AlgCase[]=[...primary,...(["y'",'y2','y'] as const).flatMap((rotation,i)=>primary.map(c=>{const regripped=c.algorithms.map(a=>rotation+' '+a),setup=inverse(physicalNotation(regripped[0]!)),state=applyAlg(solved(),setup);const direct=regripped.map(a=>compact(physicalNotation(a)).map(displayTurn).join(' '));const algorithms=[...new Set([...direct,...regripped])];return {...c,id:c.id+'-'+F2L_SLOTS[i+1]!.toLowerCase(),slot:F2L_SLOTS[i+1]!,algorithms,setup,state};}))];const o=Object.entries(ollData).map(([id,a])=>makeCase('OLL','oll-'+id,'orientation',a,'Orientation'));const p=Object.entries(pllData).map(([id,a])=>makeCase('PLL','pll-'+id,'permutation',a,'Permutation'));const edgeAlgs=["F R U R' U' F'","F U R U' R' F'","F R U R' U' F' f R U R' U' f'"];const twoO=[...edgeAlgs.map((a,i)=>({...makeCase('2-look OLL','2oll-edge-'+(i+1),'edges',[a],'Croix jaune'),name:['Ligne','Angle','Point'][i]!})),...o.filter(c=>Number(c.id.split('-')[1])>=21&&Number(c.id.split('-')[1])<=27).map(c=>({...c,id:'2'+c.id,name:c.name,family:'2-look OLL' as const,group:'Coins jaunes'}))];const twoP=[...p.filter(c=>['pll-T','pll-Y'].includes(c.id)).map(c=>({...c,id:'2'+c.id,name:c.id==='pll-T'?'Coins adjacents':'Coins diagonaux',family:'2-look PLL' as const,goal:'corners' as const,group:'Coins'})),...p.filter(c=>['pll-Ua','pll-Ub','pll-H','pll-Z'].includes(c.id)).map(c=>({...c,id:'2'+c.id,family:'2-look PLL' as const,group:'Arêtes'}))];return [...f,...o,...p,...twoO,...twoP];}
 export function validAlternative(c:AlgCase,alg:string){try{return !!alg.trim()&&caseGoalReached(applyAlg(c.state,physicalNotation(alg)),c);}catch{return false;}}
+
+/** Theoretical recognition probabilities under uniform legal states at the given stage. F2L assumes the other three slots are solved. Skip cases are included in each denominator. */
+export function caseProbability(c:AlgCase):{numerator:number;denominator:number}{
+ const rotations=['','D','D2',"D'"];
+ const orbit=(key:(state:CubeState)=>string)=>new Set(rotations.map(m=>key(m?applyMove(c.state,m):c.state))).size;
+ if(c.family==='F2L'){const colors:Record<F2LSlot,readonly string[]>={FR:['FL','FLU'],FL:['FR','FRU'],BL:['BR','BRU'],BR:['BL','BLU']};return {numerator:orbit(s=>pairKey(s,colors[c.slot??'FR'])),denominator:150};}
+ if(c.family==='OLL')return {numerator:orbit(orientationKey),denominator:216};
+ if(c.family==='PLL')return {numerator:pllOrbit(c.state).length,denominator:288};
+ if(c.family==='2-look OLL'){
+  if(c.group==='Croix jaune')return {numerator:c.id==='2oll-edge-1'?2:c.id==='2oll-edge-2'?4:1,denominator:8};
+  return {numerator:orbit(orientationKey),denominator:27};
+ }
+ if(c.group==='Coins')return {numerator:c.id==='2pll-T'?4:1,denominator:6};
+ const edgeCounts:Record<string,number>={'2pll-Ua':4,'2pll-Ub':4,'2pll-H':1,'2pll-Z':2};
+ return {numerator:edgeCounts[c.id]??0,denominator:12};
+}
+export function probabilityLabel(c:AlgCase){const {numerator,denominator}=caseProbability(c);return (100*numerator/denominator).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';}

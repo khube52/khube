@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {applyAlg,applyMove,faceColor,FACES,inverse,parseAlg,signature,solved} from '../dist/packages/core/src/cube.js';
-import {catalog,firstLayers,caseGoalReached,goalReached,ollKey,pllKey,physicalNotation,validAlternative,pairSolved,oriented} from '../dist/packages/core/src/cfop.js';
+import {catalog,caseProbability,probabilityLabel,firstLayers,caseGoalReached,goalReached,ollKey,pllKey,physicalNotation,validAlternative,pairSolved,oriented} from '../dist/packages/core/src/cfop.js';
 import {TrainingRun,trainingStats,chooseCase} from '../dist/packages/core/src/training.js';
 import {defaults,validateSnapshot} from '../dist/packages/storage/src/db.js';
 const cases=catalog(),by=id=>cases.find(c=>c.id===id);
@@ -26,3 +26,12 @@ test('Following displayed setup notation in either holding frame reaches all 258
 test('All four F2L slots retain 41 unique pair configurations, stable FR IDs and valid alternatives',()=>{for(const slot of ['FR','FL','BL','BR']){const list=cases.filter(c=>c.slot===slot);assert.equal(list.length,41);const [x,z]={FR:[-1,1],FL:[1,1],BL:[1,-1],BR:[-1,-1]}[slot];const pairColors=base.filter(t=>t.p[0]===x&&t.p[2]===z&&t.p[1]===0).map(t=>t.color).sort().join('');const cornerColors=[...pairColors,'U'].sort().join('');const key=s=>{const groups=new Map();for(const t of s){const k=t.p.join(',');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(t);}return [...groups.values()].filter(g=>[pairColors,cornerColors].includes(g.map(t=>t.color).sort().join(''))).flat().map(t=>`${t.color}:${t.p}:${t.n}`).sort().join(';')};const orbits=new Set(list.map(c=>['','D','D2',"D'"].map(m=>key(m?applyMove(c.state,m):c.state)).sort()[0]));assert.equal(orbits.size,41);for(const c of list){assert(c.algorithms.every(a=>validAlternative(c,a)));assert(!caseGoalReached(c.state,c));}}});
 
 test('Recovered training endpoints retain verified success but never enter precise PB or averages',()=>{const c=by('pll-T'),sequence=physicalNotation(c.algorithms[0]);for(const missing of ['first','last','both']){const r=new TrainingRun(c,'gan',c.state);r.markReady(10);let s=c.state;sequence.forEach((m,i)=>{s=applyMove(s,m);const absent=(i===0&&missing!=='last')||(i===sequence.length-1&&missing!=='first');r.turn(m,s,absent?null:1000+100*i,100+100*i+(absent?170:0));});assert.equal(r.physical.phase,'confirming');r.sync(s,3000);assert.equal(r.physical.phase,'finished');assert.equal(r.physical.timeEstimated,true);assert.equal(r.physical.moves.length,sequence.length);assert.equal(r.physical.moves[0].tMs,0);assert.equal(r.physical.moves.at(-1).tMs,r.physical.timeMs);assert(r.physical.moves.every((m,i,a)=>i===0||m.tMs>=a[i-1].tMs));assert(r.resetPath());const a={id:missing,caseId:c.id,algorithm:c.algorithms[0],date:new Date().toISOString(),timeMs:r.physical.timeMs,reactionMs:r.reactionMs,moves:r.physical.moves,success:true,source:'gan',verified:true,timeEstimated:true,setup:c.setup};const data=defaults();data.training.attempts.push(a);assert.deepEqual(validateSnapshot(data).training.attempts[0],a);assert.deepEqual(trainingStats([a]),{count:1,success:1,best:null,ao5:null,ao12:null,rate:1});}});
+
+test('Theoretical case probabilities cover the full state space minus skips',()=>{
+ const sum=(predicate,denominator,expected)=>{const a=cases.filter(predicate).map(caseProbability);assert(a.every(p=>p.denominator===denominator&&p.numerator>0));assert.equal(a.reduce((n,p)=>n+p.numerator,0),expected);};
+ for(const slot of ['FR','FL','BL','BR'])sum(c=>c.family==='F2L'&&c.slot===slot,150,149);
+ sum(c=>c.family==='OLL',216,215);sum(c=>c.family==='PLL',288,284);
+ sum(c=>c.family==='2-look OLL'&&c.group==='Croix jaune',8,7);sum(c=>c.family==='2-look OLL'&&c.group==='Coins jaunes',27,26);
+ sum(c=>c.family==='2-look PLL'&&c.group==='Coins',6,5);sum(c=>c.family==='2-look PLL'&&c.group==='Arêtes',12,11);
+ assert.equal(caseProbability(by('pll-T')).numerator,16);assert.equal(caseProbability(by('pll-H')).numerator,4);assert.equal(caseProbability(by('pll-Z')).numerator,8);assert.equal(caseProbability(by('oll-57')).numerator,2);assert.match(probabilityLabel(by('oll-57')),/%$/);
+});
