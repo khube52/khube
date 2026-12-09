@@ -38,6 +38,32 @@ def normalize_centers(state):
     by_normal={n:f for f,n in NORMALS.items()}
     mapping={c:by_normal[n] for c,p,n in state if sum(x!=0 for x in p)==1}
     return tuple((mapping[c],p,n) for c,p,n in state)
+def physical_notation(alg):
+    """Keep the original centre frame while converting rotations/wide/slice moves."""
+    frame=SOLVED
+    out=[]
+    opposite=dict(zip("URFDLB","DLBURF"))
+    by_normal={n:f for f,n in NORMALS.items()}
+    for m in alg.replace("’","'").split():
+        b=m.rstrip("2'")
+        if b in "urfdlb" and len(b)==1:
+            b=b.upper()+"w"
+        suffix=m[len(m.rstrip("2'")):]
+        neg="2" if suffix=="2" else "" if suffix=="'" else "'"
+        centers={by_normal[n]:c for c,p,n in frame if sum(x!=0 for x in p)==1}
+        def put(f,s=suffix):
+            out.append(centers[f]+s)
+        if b.endswith("w"): put(opposite[b[0]])
+        elif b=="M": put("R"); put("L",neg)
+        elif b=="E": put("U"); put("D",neg)
+        elif b=="S": put("F",neg); put("B")
+        elif b in FACES: put(b)
+        frame=move(frame,m)
+    return out
+
+def inverse_moves(moves):
+    return [m[:-1] if m.endswith("'") else m if m.endswith("2") else m+"'" for m in reversed(moves)]
+
 def setup(alg):
     state=SOLVED
     for m in reversed(alg.replace("’","'").split()):
@@ -63,6 +89,12 @@ def enrich(cases):
     for case in cases:
         state=setup(case["algorithm"])
         case["facelets"]=facelets(state)
+        moves=inverse_moves(physical_notation(case["algorithm"]))
+        physical=SOLVED
+        for m in moves: physical=move(physical,m)
+        if signature(physical)!=signature(state):
+            raise ValueError("Setup frame mismatch: "+case["id"])
+        case["setup"]=" ".join(moves)
         family=case["family"]
         if family in seen:
             keys=orbit(state,family=="OLL")
