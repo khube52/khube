@@ -1072,3 +1072,9 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
 .shell.practice-focus[data-page=timer] #last-solve-widget{display:block!important}
 @media(min-width:900px) and (max-width:1099px){#page-timer #last-solve-widget{display:block;width:220px;left:8px}#last-solve-mobile{display:none!important}}
 @media(max-width:899px){#page-timer #last-solve-widget,.shell.practice-focus[data-page=timer] #last-solve-widget{display:none!important}#last-solve-mobile{display:inline-flex!important}}
+
+#training-progress.training-progress{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;margin:10px 0;gap:7px;min-width:0}
+.training-progress-heading{font-size:12px;font-weight:650;letter-spacing:.015em;color:var(--ink);margin-bottom:3px;text-align:left}
+#training-progress label{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;padding:0;font-size:12px}
+#training-progress input{flex:none;margin:0}
+@media(pointer:coarse){#training-hint{display:none!important}}
