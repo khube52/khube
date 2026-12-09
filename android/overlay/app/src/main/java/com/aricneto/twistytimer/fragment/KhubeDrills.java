@@ -61,7 +61,7 @@ final class KhubeDrills {
         void choose(){
             running=false;finished=false;handler.removeCallbacksAndMessages(null);
             if(priority){List<KhubeTrainingFragment.Case> sorted=new ArrayList<>(pool);Collections.shuffle(sorted,random);
-                sorted.sort((a,b)->Double.compare(score(b),score(a)));item=sorted.get(random.nextInt(Math.min(3,sorted.size())));
+                Collections.sort(sorted,(a,b)->Double.compare(score(b),score(a)));item=sorted.get(random.nextInt(Math.min(3,sorted.size())));
             }else{List<KhubeTrainingFragment.Case> choices=new ArrayList<>(pool);if(choices.size()>1)choices.remove(item);item=choices.get(random.nextInt(choices.size()));}
             title.setText(item.name);setup.setText("Depuis le cube résolu, jaune dessus · vert devant\n"+item.setup);
             algorithm.setText(item.algorithm);algorithm.setVisibility(memory?android.view.View.GONE:android.view.View.VISIBLE);
