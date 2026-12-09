@@ -871,3 +871,178 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
  .shell header .head-session{margin-left:0;justify-self:center;max-width:100%;min-width:0}
  .shell header .head-session select{max-width:min(25vw,220px);min-width:0}
 }
+
+
+/* Mobile shell: same DOM, routing, SVG icons and themes; desktop rules remain unchanged. */
+.mobile-secondary[hidden]{display:none!important}
+.chrono-touch{position:fixed;z-index:1200;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--accent) 23%,transparent);pointer-events:none;transform:translate(-50%,-50%);animation:chrono-touch-fade 340ms ease-out both}
+@keyframes chrono-touch-fade{from{opacity:1;transform:translate(-50%,-50%) scale(.8)}to{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
+@media(max-width:720px){
+ .shell{--mobile-nav-height:calc(58px + env(safe-area-inset-bottom,0px));display:block;min-height:100dvh;padding-bottom:var(--mobile-nav-height)!important}
+ .shell main{min-width:0}
+ .shell header{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:42px 32px;height:calc(74px + env(safe-area-inset-top,0px));min-height:calc(74px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+ .shell header .head-session{grid-row:2;grid-column:1/-1;width:100%;margin:0;justify-self:start}
+ .shell header .head-session select{max-width:100%;width:auto;min-width:100px;padding:4px 8px;min-height:28px}
+ .shell header .head-right{grid-row:1;grid-column:2}
+ .mobile-secondary{grid-row:1;grid-column:1;display:flex;align-items:center;gap:3px}
+ .mobile-secondary button{display:grid;place-items:center;min-height:40px;width:40px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted)}
+ .mobile-secondary button.active{color:var(--accent);background:var(--accent-soft)}
+ .mobile-secondary svg{width:20px;height:20px}
+ .shell>.header-nav{position:fixed;bottom:0;left:0;right:0;width:100%;max-width:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;z-index:40;box-sizing:border-box;height:var(--mobile-nav-height);padding:4px max(4px,env(safe-area-inset-right,0px)) calc(4px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));background:var(--surface);border-top:1px solid var(--line);overflow:visible}
+ .shell>.header-nav button{width:100%;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;border-radius:8px;touch-action:manipulation}
+ .shell>.header-nav button::after{content:attr(data-label);font-size:clamp(8px,2.25vw,11px);line-height:1.1;white-space:nowrap}
+ .shell>.header-nav button.active{background:transparent;color:var(--accent);font-weight:650}
+ .shell.practice-focus .mobile-secondary{visibility:hidden;pointer-events:none}
+ .shell[data-page=timer] #page-timer{max-width:none;padding:0 12px 6px;margin:0 auto;min-height:0;touch-action:manipulation}
+ #page-timer .scramble-block{margin:0 auto}
+ #page-timer .scramble-line p{font-size:clamp(12px,3.8vw,16px);line-height:1.32;margin:0;overflow-wrap:anywhere}
+ #page-timer .timer-layout{grid-template-columns:minmax(0,1fr);gap:4px}
+ #page-timer .timer-center{min-width:0}
+ #page-timer .stage{margin:0;gap:0}
+ #page-timer .timer-center .cube-viewport{--size:clamp(64px,calc(min(16dvh,31vw)*var(--cube-scale)),min(34vw,21dvh));height:calc(var(--size)*1.75 + 4px);margin:0}
+ #page-timer[data-mode=virtual] .timer-center .cube-viewport{--size:clamp(52px,calc(min(12dvh,25vw)*var(--cube-scale)),min(28vw,15dvh))}
+ #page-timer .timer-center .clock{font-size:clamp(38px,calc(min(11dvh,20vw)*var(--timer-scale)),min(24vw,13dvh));line-height:1;margin:0}
+ #page-timer .view-switch{padding:0;gap:2px}
+ #page-timer .view-switch button{min-height:26px;padding:3px 8px}
+ #page-timer .timer-status{font-size:12px;min-height:15px;margin:2px 0}
+ #page-timer .timer-actions{margin:4px 0 0;gap:5px}
+ #page-timer .timer-actions button{min-height:34px;padding:5px 9px;font-size:12px;touch-action:manipulation}
+ #page-timer #timer-hint{margin:4px 0;font-size:11px}
+ #page-timer .timer-rail{width:100%;max-width:none;margin:4px 0 0;padding:0;gap:3px;border:0}
+ #page-timer #metrics-widget{padding:4px 8px}
+ #page-timer #metrics-widget .rail-head{margin:0;min-height:24px}
+ #page-timer #metrics-widget .rail-head button{min-height:24px;width:26px;min-width:26px;padding:0}
+ #page-timer .rail-metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ #page-timer[data-mode=manual] .rail-metrics .metric-card:has(#live-tps,#live-count,#free-tps){display:none}
+ #page-timer #live-hint{display:none}
+ #page-timer #last-line{font-size:11px;margin:3px 0}
+ #page-timer #recent-widget{display:none} /* Recent solves are still available in History. */
+ #page-timer .move-panel{margin:3px 0}
+ #page-timer #move-buttons{grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+ #page-timer #move-buttons button{width:100%;min-height:25px;padding:1px;font-size:12px}
+ #page-timer .move-panel .hint{display:none}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .stage,.shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-rail,.shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .scramble-block,.shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-status,.shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-actions,.shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] #timer-hint{display:none!important}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual]{min-height:calc(100dvh - 74px - env(safe-area-inset-top,0px) - var(--mobile-nav-height));display:grid;place-items:center}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-layout{width:100%}
+ #training-cards{gap:8px;grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+ #training-cards[data-catalog-family=F2L]{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #training-cards .training-card{min-width:0}
+ #training-cards .training-card-open{width:100%;min-width:0}
+ .solve-complete-feedback{bottom:calc(68px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:720px) and (max-height:670px){
+ #page-timer .timer-center .cube-viewport{--size:clamp(54px,calc(min(13dvh,26vw)*var(--cube-scale)),min(28vw,16dvh))}
+ #page-timer[data-mode=virtual] .timer-center .cube-viewport{--size:clamp(44px,calc(min(9dvh,21vw)*var(--cube-scale)),min(24vw,12dvh))}
+ #page-timer #timer-hint{display:none}
+}
+
+
+/* Mobile quick penalties only operate on the solve just recorded by the shared timer. */
+#mobile-penalties{display:none}
+@media(max-width:720px){
+ .shell main{overflow-x:clip}
+ #mobile-penalties:not([hidden]){display:flex;justify-content:center;align-items:center;gap:6px;margin:4px 0}
+ #mobile-penalties button{padding:4px 10px;min-height:30px;font:inherit;font-size:12px;border:0;border-radius:7px;background:var(--surface);color:var(--ink);touch-action:manipulation}
+ #mobile-penalties button[aria-pressed=true]:not([data-mobile-penalty=none]){background:var(--accent-soft);color:var(--accent)}
+ .shell.practice-focus #mobile-penalties{display:none!important}
+}
+
+
+/* Tracube: buttonless manual timer and balanced mobile layout. */
+.inspection-setting{display:flex;align-items:center;gap:8px;cursor:pointer}
+#page-timer[data-inspecting=true] #clock{color:var(--accent)}
+.case-probability{display:block;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+ .shell header{grid-template-rows:44px;height:calc(44px + env(safe-area-inset-top,0px));min-height:calc(44px + env(safe-area-inset-top,0px))}
+ .shell header .head-session{display:none!important}
+ .shell[data-page=timer]{height:100dvh;min-height:0;box-sizing:border-box}
+ .shell[data-page=timer] main{height:100%;display:flex;flex-direction:column;min-height:0}
+ .shell[data-page=timer] main>header{flex:none}
+ .shell[data-page=timer] #page-timer{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:100%;padding:0 12px 6px;box-sizing:border-box}
+ #page-timer .scramble-block{flex:none;width:100%}
+ #page-timer .timer-layout{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px}
+ #page-timer .timer-center{min-height:0}
+ #page-timer[data-mode=manual] .timer-center{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+ #page-timer[data-mode=manual] .clock-block{grid-row:2;align-self:center;min-width:0}
+ #page-timer[data-mode=manual] .stage{grid-row:3;min-height:0;height:100%;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center}
+ #page-timer[data-mode=manual] .timer-center .cube-viewport{--size:clamp(26px,calc(min(13dvh,25vw)*var(--cube-scale)),max(26px,calc((100cqh - 26px)/1.75)));height:calc(var(--size)*1.75 + 4px);width:100%;flex:none;min-height:0}
+ #page-timer[data-mode=manual] .timer-center .clock{font-size:clamp(42px,calc(min(13dvh,23vw)*var(--timer-scale)),min(28vw,15dvh))}
+ #page-timer[data-mode=manual] .timer-status{color:var(--muted)}
+ #page-timer #timer-hint{display:none!important}
+ #page-timer .timer-rail{align-self:end;margin:0;padding:0;min-height:0}
+ #page-timer #metrics-widget{background:transparent;padding:3px 4px;border:0;min-height:0}
+ #page-timer #metrics-widget .rail-head{min-height:24px;justify-content:flex-end}
+ #page-timer #metrics-widget .rail-head>span{display:none}
+ #page-timer #metrics-widget .rail-metrics{gap:4px}
+ #page-timer #metrics-widget #last-line{margin:0;font-size:10px}
+ #page-timer[data-mode=manual] .timer-actions #virtual-mode{border:0;background:transparent;color:var(--muted);font-size:11px;padding:3px 8px;min-height:28px}
+ #mobile-penalties:not([hidden]){gap:10px;margin:2px 0}
+ #mobile-penalties button{border:0;background:transparent;min-height:32px;min-width:34px;padding:2px 7px;color:var(--muted);font-size:13px;font-weight:600}
+ #mobile-penalties button[aria-pressed=true]:not([data-mobile-penalty=none]){background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+ #page-timer[data-mode=virtual] .timer-center,#page-timer[data-mode=gan] .timer-center{display:flex;flex-direction:column;justify-content:center}
+ #page-timer:not([data-mode=manual]) .clock-block{order:-1}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual]{display:flex;min-height:0}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-layout{display:flex;align-items:center;justify-content:center}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-center{display:block;width:100%}
+ #page-timer #chrono-cfop{flex:none}
+}
+@media(pointer:coarse){#page-timer #timer-hint{display:none!important}}
+
+/* Isolate the draggable preview below the interactive chrono controls. */
+.tracube-mark{width:28px;height:28px;flex:none;object-fit:contain;display:block;margin-inline:2px 6px}
+@media(max-width:720px){
+ #page-timer[data-mode=manual] .clock-block{position:relative;z-index:3;isolation:isolate}
+ #page-timer[data-mode=manual] .stage{position:relative;z-index:0;overflow:clip;isolation:isolate}
+ #page-timer[data-mode=manual] #cube-main .cube-scene{max-height:100%}
+ #page-timer #mobile-penalties{position:relative;z-index:1}
+ .mobile-secondary .tracube-mark{width:25px;height:25px;margin-inline:1px 3px}
+}
+
+@media(max-width:720px){
+ #page-timer .timer-layout{align-items:stretch}
+ #page-timer .timer-center{align-self:stretch}
+ #page-timer[data-mode=manual] .clock-block{width:100%}
+ #page-timer[data-mode=manual] .stage .cube-scene{touch-action:none}
+}
+
+/* Three explicit learning states; selection is independent of progress. */
+.training-bulk{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:12px 0}
+.training-bulk label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.training-bulk select{max-width:100%}
+#training-cards .training-card.learning{outline:2px solid #e89431;outline-offset:-2px;background:color-mix(in srgb,#e89431 8%,var(--surface))}
+#training-cards .training-card.learned{outline:2px solid #22c55e;outline-offset:-2px;background:color-mix(in srgb,#22c55e 8%,var(--surface))}
+.learning-label{display:block;text-align:center;padding:3px 4px;color:var(--muted);font-size:11px}
+.training-progress{margin:10px 0;border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:5px;text-align:left}
+.training-progress label{display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer}
+.training-progress input{accent-color:var(--accent)}
+
+/* LiveSplit-inspired split window, with a modal version on narrow screens. */
+.recent-solve-button{display:block;width:100%;padding:0 2px;border:0;background:transparent;color:inherit;text-align:inherit;font:inherit;min-height:0;cursor:pointer;border-radius:4px}
+.recent-solve-button:hover,.recent-solve-button:focus-visible{background:var(--accent-soft);outline:1px solid var(--accent)}
+.last-solve-widget{position:fixed;left:8px;top:118px;width:calc(var(--side-space,190px) - 16px);max-height:calc(100dvh - 146px);overflow:auto;padding:8px;background:#141719;color:#f3f5f4;border:1px solid #343b3e;border-radius:8px;font-variant-numeric:tabular-nums;z-index:3;text-align:left}
+.last-solve-widget .rail-head{gap:4px;margin:0 0 5px;min-height:28px;display:flex;justify-content:space-between;align-items:center;color:#e5e9e7}
+.last-solve-widget .rail-head span{font-size:11px;white-space:normal;max-width:none}
+.last-solve-widget .rail-head button{font-size:10px;padding:2px;min-width:0;color:#a6e2bd;white-space:nowrap}
+.split-total{font:650 clamp(20px,2.1vw,30px) var(--clock-font);color:#a6e2bd;text-align:right;padding:4px 2px 8px}
+.split-table{border-collapse:collapse;table-layout:auto;width:100%;font-size:10px;line-height:1.35;color:#f3f5f4}
+.split-table th,.split-table td{padding:4px 2px;border:0;text-align:right;white-space:nowrap}
+.split-table th:first-child{text-align:left}
+.split-table thead th{color:#aeb8b3;font-size:9px;font-weight:500;border-bottom:1px solid #414a46}
+.split-table tbody tr:nth-child(odd){background:#202728}
+.split-table tbody tr:nth-child(even){background:#171d1e}
+.split-table tbody th{font-weight:600;color:#f0f3f2}
+.split-table .split-pair th{font-weight:400;padding-left:5px;color:#b1c9be}
+.split-table tbody td:nth-child(2){color:#a6e2bd;font-weight:650}
+.split-note,.last-solve-widget .muted{font-size:10px;color:#b4c0bb;margin:7px 0 2px;line-height:1.4}
+#last-solve-mobile{display:none}
+#solve-detail-dialog{color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 32px);padding:16px;overflow:auto;text-align:left;overscroll-behavior:contain}
+#solve-detail-dialog::backdrop{background:rgba(0,0,0,.62)}
+.solve-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.solve-dialog-head h2{margin:0;font-size:18px}.solve-dialog-head button{font-size:24px;padding:3px 9px}
+#solve-dialog-content>h2{font-family:var(--clock-font);font-size:28px;margin:0 0 6px}
+#solve-dialog-content>p{overflow-wrap:anywhere}
+#solve-dialog-content .replay{margin-top:12px}
+.shell.practice-focus #last-solve-widget{display:none!important}
+@media(max-width:1099px){#last-solve-widget{display:none}#last-solve-mobile{display:inline-flex;font-size:11px;align-items:center;padding:3px 6px}}
+@media(min-width:1100px){#last-solve-mobile{display:none!important}}
+@media(max-width:720px){#last-solve-mobile{min-height:25px;border:0;background:none;color:var(--muted)}}

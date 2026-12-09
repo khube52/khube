@@ -24,7 +24,7 @@ export function validateAudio(value, max = 17000000) { if (value === undefined |
 export function validateSounds(value) { if (value === undefined)
     return soundDefaults(); if (!value || typeof value !== 'object' || Array.isArray(value))
     throw Error('Sons invalides'); const s = value; return { pb: validateAudio(s.pb), completion: validateAudio(s.completion) }; }
-export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', sessionId: 'main', appearance: appearanceDefaults(), presets: [], unlocked: [] } });
+export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', sessionId: 'main', inspectionEnabled: false, appearance: appearanceDefaults(), presets: [], unlocked: [] } });
 export function validatePresets(value) { if (value === undefined)
     return []; if (!Array.isArray(value) || value.length > 60)
     throw Error('Presets invalides'); const ids = new Set(); return value.map(p => { if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 60 || !['dark', 'light'].includes(p.theme) || (p.secret !== undefined && !SECRET_IDS.includes(p.secret)))
@@ -46,10 +46,11 @@ export function validateSnapshot(input) { const x = input; if (!x || x.version !
             throw Error('Mouvement invalide');
         prev = m.tMs;
     }
-} const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
+} if (x.settings.inspectionEnabled !== undefined && typeof x.settings.inspectionEnabled !== 'boolean')
+    throw Error('Inspection invalide'); const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, inspectionEnabled: x.settings.inspectionEnabled ?? false, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
 export class LocalStore {
     db;
-    async open() { this.db = await new Promise((resolve, reject) => { const r = indexedDB.open('khube', 1); r.onupgradeneeded = () => r.result.createObjectStore('state'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); r.onblocked = () => reject(Error('Fermer les autres onglets Khûbe')); }); return new Promise((resolve, reject) => { const r = this.db.transaction('state').objectStore('state').get('snapshot'); r.onsuccess = () => { try {
+    async open() { this.db = await new Promise((resolve, reject) => { const r = indexedDB.open('khube', 1); r.onupgradeneeded = () => r.result.createObjectStore('state'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); r.onblocked = () => reject(Error('Fermer les autres onglets Tracube')); }); return new Promise((resolve, reject) => { const r = this.db.transaction('state').objectStore('state').get('snapshot'); r.onsuccess = () => { try {
         resolve(r.result ? validateSnapshot(r.result) : defaults());
     }
     catch (e) {

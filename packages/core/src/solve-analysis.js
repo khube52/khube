@@ -45,7 +45,7 @@ export function analyzeSolve(s, cross = 'U') {
         } return lastBad < 0 ? crossEnd : checkpoints.findIndex((c, i) => i > lastBad && c[0] && c[slot + 1]); });
         const end = s.moves.length;
         const time = (i) => i === 0 ? 0 : Math.min(s.timeMs, s.moves[i - 1].tMs);
-        const split = (label, from, to, colors, final = false) => { const timeMs = Math.max(0, (final ? s.timeMs : time(to)) - time(from)), moves = to - from; return { label, from, to, timeMs, moves, tps: timeMs > 0 ? moves * 1000 / timeMs : null, estimated: !!(from && s.moves[from - 1].estimated || to && s.moves[to - 1].estimated), ...(colors ? { colors } : {}) }; };
+        const split = (label, from, to, colors, final = false) => { const timeMs = Math.max(0, (final ? s.timeMs : time(to)) - time(from)), moves = to - from; const recognitionMs = moves === 0 ? 0 : from === 0 ? null : Math.min(timeMs, Math.max(0, time(from + 1) - time(from))); const recognitionEstimated = !!(moves && from && (s.moves[from - 1].estimated || s.moves[from].estimated)); return { label, from, to, timeMs, moves, tps: timeMs > 0 ? moves * 1000 / timeMs : null, recognitionMs, recognitionEstimated, estimated: !!(from && s.moves[from - 1].estimated || to && s.moves[to - 1].estimated), ...(colors ? { colors } : {}) }; };
         let cursor = crossEnd;
         const sorted = slots.map((slot, i) => ({ slot, index: pairMilestones[i] })).sort((a, b) => a.index - b.index);
         const pairs = sorted.map(({ slot, index }, i) => { const next = i === 3 ? f2lEnd : Math.max(cursor, index); const r = split('Paire ' + (i + 1), cursor, next, slot.colors); cursor = next; return r; });
