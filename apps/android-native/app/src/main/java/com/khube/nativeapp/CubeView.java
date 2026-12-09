@@ -7,7 +7,7 @@ import android.view.View;
 final class CubeView extends View{
  private final Paint p=new Paint(3);private final Path path=new Path();private String stickers;private final boolean iso;private final String family;private final boolean yellow;
  CubeView(Context c,String facelets,boolean iso,String family,boolean yellow){super(c);stickers=facelets;this.iso=iso;this.family=family;this.yellow=yellow;setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
- void state(String value){stickers=value;invalidate();}
+ void state(String value){stickers=value;invalidate();if(getContext().getSharedPreferences("appearance",0).getBoolean("cubeMotion",true)){animate().cancel();setAlpha(.72f);animate().alpha(1f).setDuration(100).start();}}
  private int color(char ch){switch(ch){case 'U':return yellow?0xffffd83d:0xfff4f4ed;case 'D':return yellow?0xfff4f4ed:0xffffd83d;case 'R':return yellow?0xffff8a2a:0xffff4d4f;case 'L':return yellow?0xffff4d4f:0xffff8a2a;case 'F':return 0xff00c85f;case 'B':return 0xff2e6bff;default:return 0xff51585b;}}
  @Override protected void onDraw(Canvas c){super.onDraw(c);if(stickers==null||stickers.length()!=54)return;
  if(iso){float scale=Math.min(getWidth()/112f,getHeight()/120f);c.save();c.translate((getWidth()-112*scale)/2,(getHeight()-120*scale)/2);c.scale(scale,scale);

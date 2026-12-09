@@ -30,9 +30,9 @@ jobs:
       - name: Test timing and cube engine
         run: |
           mkdir -p /tmp/khube-tests
-          javac -d /tmp/khube-tests apps/android-native/app/src/main/java/com/khube/nativeapp/Core.java apps/android-native/tests/CoreTest.java
+          javac -d /tmp/khube-tests apps/android-native/app/src/main/java/com/khube/nativeapp/Core.java apps/android-native/app/src/main/java/com/khube/nativeapp/TrainingMath.java apps/android-native/tests/CoreTest.java
           node -e 'const cases=JSON.parse(require("fs").readFileSync("apps/android-native/app/src/main/assets/catalogue.json","utf8"));require("fs").writeFileSync("/tmp/khube-cases.tsv",cases.map(c=>[c.id,c.setup,c.facelets].join("\t")).join("\n"))'
-          java -cp /tmp/khube-tests com.khube.nativeapp.CoreTest /tmp/khube-cases.tsv
+          java -cp /tmp/khube-tests com.khube.nativeapp.CoreTest /tmp/khube-cases.tsv /tmp/khube-algs.tsv
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'

@@ -1,6 +1,6 @@
 // Export the existing Khûbe mathematical catalogue, not any third-party Android code.
 import {mkdirSync,writeFileSync,copyFileSync} from 'node:fs';
-import {catalog,displayTurn} from '../../dist/packages/core/src/cfop.js';
+import {catalog,displayTurn,physicalNotation} from '../../dist/packages/core/src/cfop.js';
 import {applyMove,applyAlg,solved,signature} from '../../dist/packages/core/src/cube.js';
 const cases=catalog();
 const frame=s=>signature(applyMove(s,'z2')).replace(/[URFDLB]/g,c=>({U:'D',D:'U',R:'L',L:'R',F:'F',B:'B'}[c]));
@@ -12,3 +12,5 @@ for(const c of cases){if(signature(applyAlg(solved(),c.setup))!==signature(c.sta
 for(const [f,total] of [['OLL',215/216],['PLL',284/288]])if(Math.abs(output.filter(c=>c.family===f).reduce((a,c)=>a+c.probability,0)-total)>1e-8)throw Error('Probability coverage '+f);
 const dir=new URL('./app/src/main/assets/',import.meta.url);mkdirSync(dir,{recursive:true});writeFileSync(new URL('catalogue.json',dir),JSON.stringify(output));for(const f of ['LICENSE','THIRD_PARTY_NOTICES.md'])copyFileSync(new URL('../../'+f,import.meta.url),new URL(f,dir));
 console.log('Native catalogue: '+output.length+' validated cases');
+
+writeFileSync('/tmp/khube-algs.tsv',cases.flatMap(c=>c.algorithms.map(a=>[c.id,c.setup.map(displayTurn).join(' '),c.family,c.goal,a,physicalNotation(a).map(displayTurn).join(' ')].join('\t'))).join('\n'));

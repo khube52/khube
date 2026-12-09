@@ -14,8 +14,8 @@ import java.util.*;
 /** Local native implementation of the ordinary Khûbe Web appearance controls. */
 final class NativeAppearance {
  static final int WALL=8101,PB=8102,DONE=8103,MUSIC=8104;
- static final String[] FONT={"sans-serif","sans-serif-light","monospace","sans-serif-medium","sans-serif-condensed","serif","serif-monospace","casual","digital"};
- static final String[] FONT_LABEL={"Moderne","Fine","Monospace","Humaniste","Condensée","Serif","Terminal","Arrondie","Digitale · segments"};
+ static final String[] FONT={"sans-serif","sans-serif-light","monospace","sans-serif-medium","sans-serif-condensed","serif","serif-monospace","casual","digital","sans-serif-normal","serif","sans-serif-expanded"};
+ static final String[] FONT_LABEL={"Moderne","Fine","Monospace","Humaniste","Condensée","Serif","Terminal","Arrondie","Digitale · segments","Classique (équivalent Android)","Georgia (serif Android)","Large"};
  static final String[] BACK={"Ivoire / charbon","Papier","Bleu brume","Sable","Ardoise","Menthe","Lagon","Lilas","Pêche","Rose quartz","Citron","Aurore","Personnalisé"};
  static final int[] LIGHT={0xfff7f6f1,0xfffafafa,0xffe7edf1,0xfff1e7d8,0xffdce1e5,0xffd4f5df,0xffc9f1f5,0xffe8dcff,0xffffdfcc,0xffffdfed,0xfffff1b7,0xffe7edf1};
  static final int[] DARK={0xff202723,0xff191919,0xff202b36,0xff332c26,0xff252a32,0xff193d30,0xff173b46,0xff34234e,0xff4a2d24,0xff46273c,0xff40391c,0xff202723};

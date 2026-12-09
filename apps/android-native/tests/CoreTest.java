@@ -10,6 +10,8 @@ public class CoreTest{
   String solved=Core.facelets("");for(char f:"URFDLB".toCharArray())check(Core.facelets(""+f+" "+f+" "+f+" "+f).equals(solved));
   Random r=new Random(7);for(int i=0;i<100;i++){String a=Core.scramble(r);check(Core.facelets(a).length()==54);check(Core.facelets(a+" "+Core.inverse(a)).equals(solved));}
   if(args.length>0){int checked=0;for(String line:java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[0]))){String[] columns=line.split("\\t",-1);if(columns.length!=3||!Core.facelets(columns[1]).equals(columns[2]))throw new AssertionError("Catalogue frame mismatch: "+columns[0]);checked++;}check(checked>=242);System.out.println("Verified "+checked+" native case states against Khube Web");}
+  if(args.length>1){int checked=0;for(String line:java.nio.file.Files.readAllLines(java.nio.file.Path.of(args[1]))){String[] c=line.split("\\t",-1);if(c.length!=6||!TrainingMath.physical(c[4]).equals(c[5]))throw new AssertionError("Notation mismatch: "+Arrays.toString(c));if(!TrainingMath.valid(c[1],c[4],c[2],c[3]))throw new AssertionError("Goal mismatch: "+c[0]+" "+c[4]);checked++;}System.out.println("Validated "+checked+" algorithm alternatives against Web fixed frame");}
+  check(!TrainingMath.valid("R U R'","U","F2L","pair"));
   System.out.println("Native core tests passed");
  }
 }
