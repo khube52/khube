@@ -29,11 +29,12 @@ export function mountLastSolveSummary(parent, solve) {
     const phases = a ? [a.cross, a.f2l, ...a.pairs, a.oll, a.pll] : [];
     const table = document.createElement('table');
     table.className = 'split-table';
-    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + labels.map((label, i) => { const p = phases[i]; return '<tr data-split="' + colors[i] + '"' + (i >= 2 && i <= 5 ? ' class="split-pair"' : '') + '><th scope="row">' + label + '</th><td>' + (p ? (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) : '—') + '</td><td>' + (p && p.recognitionMs !== null && p.moves !== 0 ? '≈ ' + formatTime(p.recognitionMs) : '—') + '</td><td>' + (p && p.tps !== null ? (p.estimated ? '≈ ' : '') + p.tps.toFixed(1) : '—') + '</td></tr>'; }).join('') + '</tbody>';
+    const fraction = (p) => a && a.totalMs > 0 ? Math.max(0, Math.min(100, 100 * p.timeMs / a.totalMs)) : 0;
+    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + labels.map((label, i) => { const p = phases[i]; return '<tr data-split="' + colors[i] + '"' + (i >= 2 && i <= 5 ? ' class="split-pair"' : '') + '><th scope="row">' + label + '</th><td><div class="split-duration"><span>' + (p ? (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) : '—') + '</span><span class="split-track" ' + (p ? 'role="img" aria-label="' + fraction(p).toFixed(1) + ' % du temps" title="' + fraction(p).toFixed(1) + ' % du temps"' : 'aria-hidden="true"') + '><i style="width:' + (p ? fraction(p) : 0) + '%"></i></span></div></td><td>' + (p && p.recognitionMs !== null && p.moves !== 0 ? '≈ ' + formatTime(p.recognitionMs) : '—') + '</td><td>' + (p && p.tps !== null ? (p.estimated ? '≈ ' : '') + p.tps.toFixed(1) : '—') + '</td></tr>'; }).join('') + '</tbody>';
     parent.append(table);
     const note = document.createElement('p');
     note.className = 'split-note';
-    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Croix blanche · reconn. ≈ intervalle avant le premier mouvement de la phase, mouvement inclus. TPS moyen, hors pénalité.';
+    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Barres : part du temps total hors pénalité. Croix blanche · reconn. ≈ intervalle avant le premier mouvement de la phase, mouvement inclus. TPS moyen.';
     parent.append(note);
 }
 //# sourceMappingURL=solve-report.js.map

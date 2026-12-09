@@ -47,7 +47,7 @@ export function validateSnapshot(input) { const x = input; if (!x || x.version !
         prev = m.tMs;
     }
 } if (x.settings.inspectionEnabled !== undefined && typeof x.settings.inspectionEnabled !== 'boolean')
-    throw Error('Inspection invalide'); if (x.settings.cubeModel !== undefined && !['classic', 'transparent', 'white'].includes(x.settings.cubeModel))
+    throw Error('Inspection invalide'); if (x.settings.cubeModel !== undefined && !['classic', 'transparent', 'white', 'stickerless'].includes(x.settings.cubeModel))
     throw Error('Modèle de cube invalide'); const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, cubeModel: x.settings.cubeModel ?? 'classic', inspectionEnabled: x.settings.inspectionEnabled ?? false, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
 export class LocalStore {
     db;

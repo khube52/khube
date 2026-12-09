@@ -47,6 +47,7 @@ export class CubeView {
             for (let i = 0; i < 9; i++) {
                 const el = document.createElement('span');
                 el.className = 'sticker';
+                el.dataset.piece = String(i);
                 plane.append(el);
                 this.stickers.set(face + i, el);
                 const f = document.createElement('span');
@@ -160,6 +161,13 @@ export class CubeView {
                             if (outer[f](x, y, z)) {
                                 const sticker = document.createElement('span');
                                 sticker.className = 'sticker';
+                                for (let i = 0; i < 9; i++) {
+                                    const p = position(f, Math.floor(i / 3), i % 3);
+                                    if (p[0] === x && p[1] === y && p[2] === z) {
+                                        sticker.dataset.piece = String(i);
+                                        break;
+                                    }
+                                }
                                 stickers.set(f, sticker);
                                 face.append(sticker);
                             }
