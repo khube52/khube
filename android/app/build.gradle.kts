@@ -11,8 +11,8 @@ android {
         applicationId = "io.khube.android"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.5.0-alpha03"
+        versionCode = 4
+        versionName = "0.5.0-alpha04"
     }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

@@ -7,7 +7,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.core.view.WindowCompat
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -73,7 +78,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val s by model.settings.collectAsStateWithLifecycle()
-            SideEffect { if(s.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+            SideEffect { if(s.keepAwake) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); WindowCompat.getInsetsController(window,window.decorView).apply { isAppearanceLightStatusBars=!s.dark; isAppearanceLightNavigationBars=!s.dark } }
             val colors=remember(s.dark,s.backgroundId,s.accent){themeColors(s.dark,s.backgroundId,s.accent)}
             val primary=Color(colors.primary.toInt())
             val onPrimary=Color(colors.onPrimary.toInt())
@@ -84,13 +89,17 @@ class MainActivity : ComponentActivity() {
             val container=Color(colors.container.toInt())
             val onContainer=Color(colors.onContainer.toInt())
             val outline=Color(colors.outline.toInt())
-            val scheme=if(s.dark) darkColorScheme(primary=primary,onPrimary=onPrimary,primaryContainer=container,onPrimaryContainer=onContainer,secondary=primary,onSecondary=onPrimary,secondaryContainer=container,onSecondaryContainer=onContainer,background=background,surface=surface,onBackground=ink,onSurface=ink,onSurfaceVariant=secondaryInk,surfaceVariant=surface,surfaceContainer=surface,outline=outline) else lightColorScheme(primary=primary,onPrimary=onPrimary,primaryContainer=container,onPrimaryContainer=onContainer,secondary=primary,onSecondary=onPrimary,secondaryContainer=container,onSecondaryContainer=onContainer,background=background,surface=surface,onBackground=ink,onSurface=ink,onSurfaceVariant=secondaryInk,surfaceVariant=surface,surfaceContainer=surface,outline=outline)
-            val typography=Typography()
-            MaterialTheme(colorScheme=scheme,typography=typography){ KhubeApp(model,s) }
+            val scheme=if(s.dark) darkColorScheme(primary=primary,onPrimary=onPrimary,primaryContainer=container,onPrimaryContainer=onContainer,secondary=primary,onSecondary=onPrimary,secondaryContainer=container,onSecondaryContainer=onContainer,background=background,surface=surface,onBackground=ink,onSurface=ink,onSurfaceVariant=secondaryInk,surfaceVariant=surface,surfaceContainer=surface,surfaceContainerLow=surface,surfaceContainerHigh=surface,surfaceContainerHighest=surface,tertiary=primary,onTertiary=onPrimary,tertiaryContainer=container,onTertiaryContainer=onContainer,outline=outline) else lightColorScheme(primary=primary,onPrimary=onPrimary,primaryContainer=container,onPrimaryContainer=onContainer,secondary=primary,onSecondary=onPrimary,secondaryContainer=container,onSecondaryContainer=onContainer,background=background,surface=surface,onBackground=ink,onSurface=ink,onSurfaceVariant=secondaryInk,surfaceVariant=surface,surfaceContainer=surface,surfaceContainerLow=surface,surfaceContainerHigh=surface,surfaceContainerHighest=surface,tertiary=primary,onTertiary=onPrimary,tertiaryContainer=container,onTertiaryContainer=onContainer,outline=outline)
+            val typography=khubeTypography(s.uiFont)
+            MaterialTheme(colorScheme=scheme,typography=typography){ CompositionLocalProvider(LocalContentColor provides ink){ KhubeApp(model,s) } }
         }
     }
     override fun onStop(){ super.onStop(); if(!isChangingConfigurations) model.interrupt() }
 }
+private val fontChoices=listOf("sans" to "Moderne", "mono" to "Monospace", "serif" to "Serif", "cursive" to "Manuscrite", "default" to "Système")
+private fun fontFamily(id:String)=when(id){"mono"->FontFamily.Monospace;"serif"->FontFamily.Serif;"cursive"->FontFamily.Cursive;"default"->FontFamily.Default;else->FontFamily.SansSerif}
+private fun khubeTypography(id:String):Typography{val t=Typography();val f=fontFamily(id);return Typography(displayLarge=t.displayLarge.copy(fontFamily=f),displayMedium=t.displayMedium.copy(fontFamily=f),displaySmall=t.displaySmall.copy(fontFamily=f),headlineLarge=t.headlineLarge.copy(fontFamily=f),headlineMedium=t.headlineMedium.copy(fontFamily=f),headlineSmall=t.headlineSmall.copy(fontFamily=f),titleLarge=t.titleLarge.copy(fontFamily=f),titleMedium=t.titleMedium.copy(fontFamily=f),titleSmall=t.titleSmall.copy(fontFamily=f),bodyLarge=t.bodyLarge.copy(fontFamily=f),bodyMedium=t.bodyMedium.copy(fontFamily=f),bodySmall=t.bodySmall.copy(fontFamily=f),labelLarge=t.labelLarge.copy(fontFamily=f),labelMedium=t.labelMedium.copy(fontFamily=f),labelSmall=t.labelSmall.copy(fontFamily=f))}
+private data class TouchPulse(val point:Offset,val stamp:Long)
 private enum class Tab(val label:String,val glyph:String){ TIMER("Chrono","◷"),HISTORY("Historique","≡"),STATS("Stats","▥"),TRAINING("CFOP","▦"),SETTINGS("Réglages","⚙") }
 private fun avgText(results:List<SolveResult>,n:Int,digits:Int=2):String=average(results,n)?.let{if(it.isFinite())formatTime(it.toLong(),digits)else "DNF"}?:"—"
 private fun status(f:KhubeModel.Frame):String=when(f.phase){Phase.IDLE->"Maintiens puis relâche";Phase.HOLDING->"Maintiens";Phase.ARMED->"Prêt";Phase.INSPECTION->"Inspection";Phase.RUNNING->"Touche pour arrêter / étape";Phase.FINISHED->if(f.pending)"Enregistrement…" else "Terminé"}
@@ -104,7 +113,8 @@ private fun KhubeApp(model:KhubeModel,s:Settings){
     val categorySolves=remember(solves,s.puzzleId){solves.filter{it.puzzleId==s.puzzleId}}
     val history=remember(categorySolves,active?.id){categorySolves.filter{it.sessionId==active?.id}}
     val lastSaved by model.lastSaved.collectAsStateWithLifecycle()
-    var touch by remember { mutableStateOf<Offset?>(null) }
+    var touch by remember { mutableStateOf<TouchPulse?>(null) }
+    LaunchedEffect(touch){if(touch!=null){delay(280);touch=null}}
     val training by model.trainingCase.collectAsStateWithLifecycle()
     val record by model.record.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
@@ -117,10 +127,10 @@ private fun KhubeApp(model:KhubeModel,s:Settings){
     BackHandler(busy||training!=null||tab!=Tab.TIMER){if(busy)model.cancel()else if(training!=null)model.stopTraining()else tab=Tab.TIMER}
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(if(tab==Tab.TIMER) Modifier.timerGesture(model,s.vibration,haptic){touch=it} else Modifier)){
         WallpaperLayer(s)
-        Scaffold(containerColor=Color.Transparent,bottomBar={
+        Scaffold(containerColor=Color.Transparent,contentColor=MaterialTheme.colorScheme.onBackground,bottomBar={
             // Reserve the navigation height so the timer never jumps when focus starts.
-            NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=.96f),modifier=if(focus) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
-                Tab.entries.filter{it!=Tab.SETTINGS}.forEach{t->NavigationBarItem(selected=tab==t,onClick={if(!busy){if(t!=Tab.TRAINING)model.stopTraining();tab=t}},icon={TabIcon(t)},label={Text(t.label,fontSize=10.sp)},enabled=!busy&&!focus)}
+            NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=.96f),contentColor=MaterialTheme.colorScheme.onSurface,tonalElevation=0.dp,modifier=if(focus) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                Tab.entries.filter{it!=Tab.SETTINGS}.forEach{t->NavigationBarItem(colors=NavigationBarItemDefaults.colors(selectedIconColor=MaterialTheme.colorScheme.onPrimaryContainer,selectedTextColor=MaterialTheme.colorScheme.onSurface,indicatorColor=MaterialTheme.colorScheme.primaryContainer,unselectedIconColor=MaterialTheme.colorScheme.onSurfaceVariant,unselectedTextColor=MaterialTheme.colorScheme.onSurfaceVariant),selected=tab==t,onClick={if(!busy){if(t!=Tab.TRAINING)model.stopTraining();tab=t}},icon={TabIcon(t)},label={Text(t.label,fontSize=10.sp)},enabled=!busy&&!focus)}
             }
         }){padding->Column(Modifier.fillMaxSize().padding(padding)){
             BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=12.dp),contentAlignment=Alignment.Center){
@@ -132,8 +142,12 @@ private fun KhubeApp(model:KhubeModel,s:Settings){
                     IconButton(onClick={if(!busy){model.stopTraining();tab=if(tab==Tab.SETTINGS)Tab.TIMER else Tab.SETTINGS}},enabled=!busy,modifier=Modifier.align(Alignment.CenterEnd)){Icon(Icons.Default.Settings,contentDescription="Réglages")}
                 }
             }
-            Box(Modifier.weight(1f).fillMaxWidth()){
-                Crossfade(targetState=tab,animationSpec=tween(if(s.tabMotion)200 else 0),label="tabs") { screen ->
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds()){
+                AnimatedContent(targetState=tab,transitionSpec={
+                    val direction=if(targetState.ordinal>=initialState.ordinal)1 else -1
+                    val duration=if(s.tabMotion)180 else 0
+                    slideInHorizontally(tween(duration)){it*direction} togetherWith slideOutHorizontally(tween(duration)){ -it*direction }
+                },label="tabs",modifier=Modifier.fillMaxSize()) { screen ->
                     when(screen){
                         Tab.TIMER->TimerScreen(model,s,frame,history,categorySolves,focus,lastSaved?.takeIf{it.puzzleId==s.puzzleId&&it.sessionId==active?.id})
                         Tab.HISTORY->HistoryScreen(model,history,s,categorySolves)
@@ -148,24 +162,29 @@ private fun KhubeApp(model:KhubeModel,s:Settings){
         }}
         if(focus&&s.vignette) Canvas(Modifier.matchParentSize()){drawRect(Brush.radialGradient(listOf(Color.Transparent,Color.Transparent,Color.Black.copy(alpha=.32f)),center=center,radius=max(size.width,size.height)*.68f))}
         if(record!=null) key(record){ RecordOverlay{model.dismissRecord()} }
-        if(s.touchIndicator&&tab==Tab.TIMER)touch?.let{point->TouchDot(point,Modifier.matchParentSize())}
+        if(s.touchIndicator&&tab==Tab.TIMER)touch?.let{pulse->TouchDot(pulse,Modifier.matchParentSize())}
     }
 }
-private fun Modifier.timerGesture(model:KhubeModel,vibration:Boolean,haptic:androidx.compose.ui.hapticfeedback.HapticFeedback,onTouch:(Offset?)->Unit)=pointerInput(model,vibration){
+private fun Modifier.timerGesture(model:KhubeModel,vibration:Boolean,haptic:androidx.compose.ui.hapticfeedback.HapticFeedback,onTouch:(TouchPulse)->Unit)=pointerInput(model,vibration){
     awaitEachGesture {
-        val down=awaitFirstDown(requireUnconsumed=true,pass=PointerEventPass.Main);down.consume();onTouch(down.position)
+        val down=awaitFirstDown(requireUnconsumed=true,pass=PointerEventPass.Main);down.consume();onTouch(TouchPulse(down.position,System.nanoTime()))
         var released=false
         try {model.press();while(true){val event=awaitPointerEvent(PointerEventPass.Main);val change=event.changes.firstOrNull{it.id==down.id}?:break
             if(change.isConsumed)break
             if(!change.pressed){change.consume();model.release();released=true;if(vibration)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);break}
-            onTouch(change.position)
-        }}finally{onTouch(null);if(!released)model.cancelGesture()}
+        }}finally{if(!released)model.cancelGesture()}
     }
 }
-@Composable private fun TouchDot(point:Offset,modifier:Modifier=Modifier){Canvas(modifier){drawCircle(Color.Black.copy(alpha=.40f),14.dp.toPx(),point);drawCircle(Color.White.copy(alpha=.92f),10.dp.toPx(),point);drawCircle(Color.White.copy(alpha=.65f),16.dp.toPx(),point,style=Stroke(1.dp.toPx()))}}
+@Composable private fun TouchDot(pulse:TouchPulse,modifier:Modifier=Modifier){
+    val progress=remember(pulse.stamp){Animatable(0f)}
+    val color=MaterialTheme.colorScheme.onBackground
+    LaunchedEffect(pulse.stamp){progress.animateTo(1f,tween(260))}
+    Canvas(modifier){val t=progress.value;val opacity=(1f-t).coerceIn(0f,1f);if(opacity>0f)drawCircle(color.copy(alpha=.28f*opacity), (13+8*t).dp.toPx(),pulse.point,style=Stroke(1.7.dp.toPx()))}
+}
 @Composable
 private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifier:Modifier=Modifier,localGesture:Boolean=true){
-    var touch by remember{mutableStateOf<Offset?>(null)}
+    var touch by remember{mutableStateOf<TouchPulse?>(null)}
+    LaunchedEffect(touch){if(touch!=null){delay(280);touch=null}}
     val haptic=LocalHapticFeedback.current
     val color=when(frame.phase){Phase.HOLDING->Color(0xFFFF5555);Phase.ARMED->Color(0xFF42C977);else->MaterialTheme.colorScheme.onBackground}
     val display=when{
@@ -176,8 +195,8 @@ private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifi
     }
     BoxWithConstraints(modifier.fillMaxWidth().semantics{contentDescription="Chronomètre, ${status(frame)}, $display"}.then(if(localGesture)Modifier.timerGesture(model,s.vibration,haptic){touch=it} else Modifier),contentAlignment=Alignment.Center){
         val digitsWidth=max(if(s.digits==3) 9 else 8,display.length)
-        val size=min(maxWidth.value/(digitsWidth*.57f),maxHeight.value*.50f).coerceIn(22f,88f)
-        Text(display,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=FontFamily.SansSerif,fontFeatureSettings="tnum",fontWeight=FontWeight.Light,fontSize=size.sp,textAlign=TextAlign.Center),color=color,maxLines=1,softWrap=false)
+        val size=min(maxWidth.value/(digitsWidth*(if(s.timerFont=="mono") .65f else .57f)),maxHeight.value*.50f).coerceIn(22f,88f)
+        Text(display,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=fontFamily(s.timerFont),fontFeatureSettings="tnum",fontWeight=FontWeight.Light,fontSize=size.sp,textAlign=TextAlign.Center),color=color,maxLines=1,softWrap=false)
         if(maxHeight.value>=size*1.55f+14f)Text(status(frame),Modifier.align(Alignment.Center).offset(y=(size*.73f).dp).fillMaxWidth(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=1)
         if(s.touchIndicator&&localGesture)touch?.let{TouchDot(it,Modifier.matchParentSize())}
     }
@@ -185,7 +204,7 @@ private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifi
 @Composable
 private fun TimerScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,history:List<SolveRow>,all:List<SolveRow>,focus:Boolean,lastSaved:SolveRow?){
     val scramble by model.scramble.collectAsStateWithLifecycle()
-    val cube=remember(scramble,s.puzzleId){if(puzzle(s.puzzleId).order==3)runCatching{Cube.solved().apply(parseAlg(scramble))}.getOrNull() else null}
+    val cube=remember(scramble,s.puzzleId){runCatching{PuzzleDiagram.fromScramble(s.puzzleId,scramble)}.getOrNull()}
     val canChange=frame.phase in listOf(Phase.IDLE,Phase.FINISHED)&&!frame.pending
     var manual by rememberSaveable{mutableStateOf(false)};var input by rememberSaveable{mutableStateOf("")}
     val results=remember(history){history.map{it.result()}}
@@ -196,33 +215,39 @@ private fun TimerScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,histo
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=14.dp)){
         val compact=maxHeight<430.dp
         val tiny=maxHeight<320.dp
-        val band=minOf(maxHeight*.32f,if(s.cube&&!compact)206.dp else 156.dp)
+        val band=minOf(maxHeight*.32f,if(s.cube)206.dp else 156.dp)
         val actionHeight=if(tiny)34.dp else 48.dp
         val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
+        val actionsOffset=minOf(timerHeight/2+24.dp,104.dp,(maxHeight/2-24.dp).coerceAtLeast(0.dp))
         Box(Modifier.fillMaxSize()){
-            Box(Modifier.align(Alignment.TopCenter).height(band).fillMaxWidth(),contentAlignment=Alignment.TopCenter){if(!focus)Column(Modifier.padding(top=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Text(scramble,fontWeight=FontWeight.Medium,fontSize=when{puzzle(s.puzzleId).order>=6->if(compact)10.sp else 12.sp;puzzle(s.puzzleId).order>=4->if(compact)11.sp else 14.sp;compact->13.sp;else->17.sp},textAlign=TextAlign.Center,maxLines=if(tiny)3 else 8);Text("Entraînement · non WCA",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center);if(s.cube&&!compact&&cube!=null)CubeNet(cube,Modifier.width(140.dp).height(minOf(90.dp,band*.42f)))}}
+            Box(Modifier.align(Alignment.TopCenter).height(band).fillMaxWidth(),contentAlignment=Alignment.TopCenter){if(!focus)Column(Modifier.fillMaxSize().padding(top=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Text(scramble,fontWeight=FontWeight.Medium,fontSize=when{puzzle(s.puzzleId).order>=6->if(compact)10.sp else 12.sp;puzzle(s.puzzleId).order>=4->if(compact)11.sp else 14.sp;compact->13.sp;else->17.sp},textAlign=TextAlign.Center,maxLines=if(s.cube){if(tiny)2 else if(compact)3 else 4}else if(tiny)3 else 8,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);if(!compact)Text("Entraînement · non WCA",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center);if(s.cube&&cube!=null)Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){ScrambleDiagram(cube,Modifier.widthIn(max=180.dp).fillMaxWidth().fillMaxHeight())}}}
             TimerTouch(model,displayedFrame,s,Modifier.align(Alignment.Center).height(timerHeight),localGesture=false)
             Column(Modifier.align(Alignment.BottomCenter).height(band).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
-                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus&&s.showStats)Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+                if(!focus&&canChange&&lastSaved!=null)Spacer(Modifier.height(48.dp))
+                Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus&&s.showStats&&!(canChange&&lastSaved!=null&&band<130.dp))Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                     MetricRow(listOf("PB" to formatTime(bestSingle(all.map{it.result()}),s.digits),"ao5" to avgText(results,5,s.digits),"ao12" to avgText(results,12,s.digits)))
                     if(!compact&&band>=140.dp){Spacer(Modifier.height(6.dp));MetricRow(listOf("ao50" to avgText(results,50,s.digits),"ao100" to avgText(results,100,s.digits),"Essais" to results.size.toString()))}
                 }}
                 Box(Modifier.height(actionHeight).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
-                    if(canChange&&lastSaved!=null){
-                        for(p in Penalty.entries){val label=when(p){Penalty.NONE->"OK";Penalty.PLUS_TWO->"+2";Penalty.DNF->"DNF"};FilterChip(lastSaved.penalty==p.name,{model.setPenalty(lastSaved,p)},{Text(label)},modifier=Modifier.padding(horizontal=3.dp))}
-                        IconButton(onClick={confirmDelete=true}){Icon(Icons.Default.Delete,contentDescription="Supprimer ce temps")}
-                        Box { TextButton(onClick={resultMenu=true},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(38.dp)){Text("⋯",fontSize=22.sp)};DropdownMenu(resultMenu,{resultMenu=false}){DropdownMenuItem(text={Text("Mélange complet")},onClick={showMix=true;resultMenu=false});DropdownMenuItem(text={Text("Nouveau mélange")},onClick={model.newScramble();resultMenu=false});DropdownMenuItem(text={Text("Saisir un temps")},onClick={input="";manual=true;resultMenu=false})} }
-                    }else if(canChange){TextButton(onClick={model.newScramble()}){Text("Mélange ↻")};if(puzzle(s.puzzleId).order>=4)TextButton(onClick={showMix=true}){Text("Voir")};TextButton(onClick={input="";manual=true}){Text("Saisir")}}
+                    if(canChange&&lastSaved!=null){if(!tiny){TextButton(onClick={model.newScramble()}){Text("Mélange ↻")};TextButton(onClick={input="";manual=true}){Text("Saisir") }}
+                    }else if(canChange){TextButton(onClick={model.newScramble()}){Text("Mélange ↻")};TextButton(onClick={showMix=true}){Text("Voir")};TextButton(onClick={input="";manual=true}){Text("Saisir")}}
                     else TextButton(onClick={model.cancel()},enabled=!frame.pending){Text("Annuler")}
                 }}
             }
+            if(!focus&&canChange&&lastSaved!=null){
+                Row(Modifier.align(Alignment.Center).offset(y=actionsOffset).fillMaxWidth().height(48.dp),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                        for(p in Penalty.entries){val label=when(p){Penalty.NONE->"OK";Penalty.PLUS_TWO->"+2";Penalty.DNF->"DNF"};FilterChip(lastSaved.penalty==p.name,{model.setPenalty(lastSaved,p)},{Text(label)},modifier=Modifier.padding(horizontal=3.dp))}
+                        IconButton(onClick={confirmDelete=true}){Icon(Icons.Default.Delete,contentDescription="Supprimer ce temps")}
+                        Box { TextButton(onClick={resultMenu=true},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(38.dp)){Text("⋯",fontSize=22.sp)};DropdownMenu(resultMenu,{resultMenu=false}){DropdownMenuItem(text={Text("Mélange complet")},onClick={showMix=true;resultMenu=false});DropdownMenuItem(text={Text("Nouveau mélange")},onClick={model.newScramble();resultMenu=false});DropdownMenuItem(text={Text("Saisir un temps")},onClick={input="";manual=true;resultMenu=false})} }
+                }
+            }
         }
     }
-    if(showMix)AlertDialog(onDismissRequest={showMix=false},title={Text("Mélange · ${puzzle(s.puzzleId).label}")},text={Text(scramble,Modifier.verticalScroll(rememberScrollState()),textAlign=TextAlign.Center)},confirmButton={TextButton(onClick={showMix=false}){Text("Fermer")}})
+    if(showMix)AlertDialog(onDismissRequest={showMix=false},title={Text("Mélange · ${puzzle(s.puzzleId).label}")},text={Column(Modifier.verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){Text(scramble,textAlign=TextAlign.Center);cube?.let{ScrambleDiagram(it,Modifier.fillMaxWidth().height(180.dp))}}},confirmButton={TextButton(onClick={showMix=false}){Text("Fermer")}})
     if(confirmDelete&&lastSaved!=null)AlertDialog(onDismissRequest={confirmDelete=false},title={Text("Supprimer ce temps ?")},text={Text(formatResult(lastSaved.result(),s.digits))},confirmButton={TextButton(onClick={model.remove(lastSaved);confirmDelete=false}){Text("Supprimer")}},dismissButton={TextButton(onClick={confirmDelete=false}){Text("Annuler")}})
     if(manual){val ms=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>0&&it<=86400}?.let{(it*1000).roundToLong()};AlertDialog(onDismissRequest={manual=false},title={Text("Saisie manuelle")},text={OutlinedTextField(input,{input=it},label={Text("Temps en secondes")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)},confirmButton={TextButton(enabled=ms!=null,onClick={ms?.let(model::addManual);manual=false}){Text("Enregistrer")}},dismissButton={TextButton(onClick={manual=false}){Text("Annuler")}})}
 }
-@Composable internal fun Metric(name:String,value:String,modifier:Modifier=Modifier){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Text(name,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=1);Text(value,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=FontFamily.SansSerif,fontFeatureSettings="tnum",fontSize=19.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center),maxLines=1)}}
+@Composable internal fun Metric(name:String,value:String,modifier:Modifier=Modifier){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Text(name,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=1);Text(value,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=MaterialTheme.typography.bodyMedium.fontFamily,fontFeatureSettings="tnum",fontSize=19.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center),maxLines=1)}}
 @Composable internal fun MetricRow(values:List<Pair<String,String>>){Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){values.forEach{(n,v)->Metric(n,v,Modifier.weight(1f))}}}
 private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),Face.F to Color(0xFF00C85F),Face.B to Color(0xFF2E6BFF),Face.R to Color(0xFFFF4D4F),Face.L to Color(0xFFFF8A2A))
 @Composable private fun CubeNet(cube:Cube,modifier:Modifier=Modifier){
@@ -244,7 +269,7 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
                 Surface(onClick={selected=r;comment=r.comment},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.95f),border=androidx.compose.foundation.BorderStroke(1.dp,if(pb)MaterialTheme.colorScheme.primary.copy(alpha=.65f) else MaterialTheme.colorScheme.outline.copy(alpha=.24f))){
                     Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("#${indices[r.id]}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.weight(1f));Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(r.date)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(formatResult(r.result(),s.digits),style=TextStyle(fontSize=30.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),color=if(pb)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface);Spacer(Modifier.weight(1f));if(pb)Surface(shape=RoundedCornerShape(8.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(if(r.id==bestId)"★ PB" else "PB historique",Modifier.padding(horizontal=9.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)};Text("›",Modifier.padding(start=10.dp),fontSize=22.sp)}
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(formatResult(r.result(),s.digits),style=TextStyle(fontFamily=MaterialTheme.typography.bodyMedium.fontFamily,fontSize=30.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),color=if(pb)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface);Spacer(Modifier.weight(1f));if(pb)Surface(shape=RoundedCornerShape(8.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(if(r.id==bestId)"★ PB" else "PB historique",Modifier.padding(horizontal=9.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)};Text("›",Modifier.padding(start=10.dp),fontSize=22.sp)}
                         Text(r.scramble,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
                         if(r.comment.isNotBlank())Text(r.comment,maxLines=2,style=MaterialTheme.typography.bodySmall)
                     }
@@ -257,15 +282,28 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
 }
 @Composable private fun TrainingScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,focus:Boolean){
     val catalogue by model.catalogue.collectAsStateWithLifecycle();val progress by model.progress.collectAsStateWithLifecycle();val attempts by model.attempts.collectAsStateWithLifecycle();val selected by model.trainingCase.collectAsStateWithLifecycle()
-    var family by rememberSaveable{mutableStateOf("F2L")};var slot by rememberSaveable{mutableStateOf("FR")};var onlySelected by rememberSaveable{mutableStateOf(false)};var onlyUnlearned by rememberSaveable{mutableStateOf(false)}
-    val prefs=progress.associateBy{it.caseId};val pool=catalogue.filter{prefs[it.id]?.selected==true}
+    var family by rememberSaveable{mutableStateOf("F2L")};var slot by rememberSaveable{mutableStateOf("FR")};var learnFilter by rememberSaveable{mutableStateOf("Tous")}
+    val prefs=progress.associateBy{it.caseId}
     if(selected==null){Column(Modifier.fillMaxSize().padding(horizontal=12.dp)){
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){listOf("F2L","OLL","PLL","2-look OLL","2-look PLL").forEach{f->TextButton(onClick={family=f},contentPadding=PaddingValues(3.dp)){Text(if(f.startsWith("2-look"))f.replace("2-look ","2 ")else f,color=if(f==family)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,fontSize=11.sp)}}}
         if(family=="F2L")Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){listOf("FR","FL","BL","BR").forEach{t->FilterChip(selected=t==slot,onClick={slot=t},label={Text(t)})}}
-        val cases=catalogue.filter{it.family==family&&(family!="F2L"||it.slot==slot)&&(!onlySelected||prefs[it.id]?.selected==true)&&(!onlyUnlearned||prefs[it.id]?.learned!=true)}
-        Row(verticalAlignment=Alignment.CenterVertically){FilterChip(onlySelected,{onlySelected=!onlySelected},{Text("Sélection")});Spacer(Modifier.width(8.dp));FilterChip(onlyUnlearned,{onlyUnlearned=!onlyUnlearned},{Text("À apprendre")});Spacer(Modifier.weight(1f));Text("${cases.count{prefs[it.id]?.learned==true}}/${cases.size}",fontSize=12.sp)}
-        Button(onClick={if(pool.isNotEmpty()){val c=pool.random();model.train(c,prefs[c.id]?.preferred?.takeIf{it in c.algorithms}?:c.algorithms.first())}},enabled=pool.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text("Entraîner ma sélection (${pool.size})")}
-        LazyVerticalGrid(columns=GridCells.Adaptive(116.dp),modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){items(cases,key={it.id}){c->val p=prefs[c.id]?:CaseProgress(c.id);Card(colors=CardDefaults.cardColors(containerColor=if(p.learned)Color(0xFF254D37)else MaterialTheme.colorScheme.surface)){Column(Modifier.clickable{model.train(c,p.preferred.takeIf{it in c.algorithms}?:c.algorithms.first())}.fillMaxWidth().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(c.name,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=1);val cube=remember(c.id){c.initial().turn("z2")};CubeNet(cube,Modifier.fillMaxWidth().height(62.dp));Row(verticalAlignment=Alignment.CenterVertically){Checkbox(p.selected,{model.mark(p.copy(selected=it))},modifier=Modifier.size(36.dp));Text("Sélect.",fontSize=10.sp)}}}}}
+        val familyCases=catalogue.filter{it.family==family&&(family!="F2L"||it.slot==slot)}
+        val cases=familyCases.filter{when(learnFilter){"Appris"->prefs[it.id]?.learned==true;"À apprendre"->prefs[it.id]?.learned!=true;else->true}}
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp),verticalAlignment=Alignment.CenterVertically){listOf("Tous","À apprendre","Appris").forEach{f->FilterChip(learnFilter==f,{learnFilter=f},{Text(f,fontSize=11.sp)},modifier=Modifier.weight(1f))}}
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("${familyCases.count{prefs[it.id]?.learned==true}} / ${familyCases.size} appris",style=MaterialTheme.typography.labelMedium);Spacer(Modifier.weight(1f));TextButton(onClick={if(cases.isNotEmpty()){val c=cases.random();model.train(c,prefs[c.id]?.preferred?.takeIf{it in c.algorithms}?:c.algorithms.first())}},enabled=cases.isNotEmpty()){Text("Entraîner au hasard")}}
+        LazyVerticalGrid(columns=GridCells.Adaptive(116.dp),modifier=Modifier.weight(1f),contentPadding=PaddingValues(vertical=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            items(cases,key={it.id}){c->val p=prefs[c.id]?:CaseProgress(c.id)
+                val learnedSurface=if(s.dark)Color(0xFF214936)else Color(0xFFDCEFE2)
+                val learnedInk=if(s.dark)Color(0xFFE2F6E8)else Color(0xFF153E29)
+                Card(colors=CardDefaults.cardColors(containerColor=if(p.learned)learnedSurface else MaterialTheme.colorScheme.surface,contentColor=if(p.learned)learnedInk else MaterialTheme.colorScheme.onSurface),shape=RoundedCornerShape(14.dp)){
+                    Column(Modifier.clickable{model.train(c,p.preferred.takeIf{it in c.algorithms}?:c.algorithms.first())}.fillMaxWidth().padding(8.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        Text(c.name,fontSize=12.sp,fontWeight=FontWeight.Medium,maxLines=1)
+                        CasePerspective(c,Modifier.fillMaxWidth().height(94.dp))
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){Checkbox(p.learned,{model.mark(p.copy(learned=it))},modifier=Modifier.size(38.dp).semantics{contentDescription="${c.name} appris"},colors=CheckboxDefaults.colors(checkedColor=if(s.dark)Color(0xFF85D5A5)else Color(0xFF267349),checkmarkColor=if(s.dark)Color(0xFF123525)else Color.White,uncheckedColor=if(p.learned)learnedInk else MaterialTheme.colorScheme.onSurfaceVariant));Text("Appris",fontSize=11.sp)}
+                    }
+                }
+            }
+        }
     };return}
     val c=selected!!;val pref=prefs[c.id]?:CaseProgress(c.id);var algorithm by rememberSaveable(c.id){mutableStateOf(pref.preferred.takeIf{it in c.algorithms}?:c.algorithms.first())};var show by rememberSaveable(c.id){mutableStateOf(false)};var memory by rememberSaveable(c.id){mutableStateOf(false)};val canChange=frame.phase in listOf(Phase.IDLE,Phase.FINISHED)&&!frame.pending
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -274,7 +312,7 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
     val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
     Box(Modifier.fillMaxSize().padding(horizontal=14.dp)){
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(band),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-        Box(Modifier.fillMaxWidth().height(minOf(band*.57f,if(short)54.dp else 110.dp))){if(!focus)Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){TextButton(enabled=canChange,onClick={model.stopTraining()}){Text("← Catalogue")};Text(c.name,fontWeight=FontWeight.Bold);Text("${c.family} ${c.slot}",fontSize=12.sp);Text("Manuel · non vérifié",fontSize=11.sp)};CubeNet(remember(c.id){c.initial().turn("z2")},Modifier.width(130.dp).height(90.dp))}}
+        Box(Modifier.fillMaxWidth().height(minOf(band*.57f,if(short)54.dp else 110.dp))){if(!focus)Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){TextButton(enabled=canChange,onClick={model.stopTraining()}){Text("← Catalogue")};Text(c.name,fontWeight=FontWeight.Bold);Text("${c.family} ${c.slot}",fontSize=12.sp);Text("Manuel · non vérifié",fontSize=11.sp)};CasePerspective(c,Modifier.width(130.dp).height(90.dp))}}
         Box(Modifier.fillMaxWidth().height(minOf(band*.40f,if(short)42.dp else 60.dp)),contentAlignment=Alignment.Center){if(!focus)Text("Mise en position · blanc dessus\n"+c.setup.joinToString(" "),fontFamily=FontFamily.Monospace,fontSize=11.sp,textAlign=TextAlign.Center)}
     }
         TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height(timerHeight))
@@ -293,10 +331,12 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
         Toggle("Inspection 15 s",s.inspection){model.updateSettings(s.copy(inspection=it))};if(s.inspection){Text("Durée : ${s.inspectionMs/1000} s",style=MaterialTheme.typography.bodySmall);Slider(s.inspectionMs/1000f,{model.updateSettings(s.copy(inspectionMs=it.roundToInt()*1000L))},valueRange=5f..30f,steps=24);Toggle("Vibrations à 8 et 12 s",s.vibration){model.updateSettings(s.copy(vibration=it))}}
         Text("Maintien : ${s.holdMs} ms",style=MaterialTheme.typography.bodySmall);Slider(s.holdMs.toFloat(),{model.updateSettings(s.copy(holdMs=(it/50).roundToInt()*50L))},valueRange=0f..1000f,steps=19)
         Text("Étapes manuelles : ${s.splits}",style=MaterialTheme.typography.bodySmall);Slider(s.splits.toFloat(),{model.updateSettings(s.copy(splits=it.roundToInt()))},valueRange=1f..8f,steps=6)
-        Toggle("Afficher les millièmes",s.digits==3){model.updateSettings(s.copy(digits=if(it)3 else 2))};Toggle("Masquer le temps en cours",s.hideTime){model.updateSettings(s.copy(hideTime=it))};Toggle("Mode focus",s.focus){model.updateSettings(s.copy(focus=it))};Toggle("Vignette du mode focus",s.vignette){model.updateSettings(s.copy(vignette=it))};Toggle("Afficher les touches",s.touchIndicator){model.updateSettings(s.copy(touchIndicator=it))};Toggle("Garder l’écran allumé",s.keepAwake){model.updateSettings(s.copy(keepAwake=it))};Toggle("Cube mélangé 2D",s.cube){model.updateSettings(s.copy(cube=it))};Toggle("Statistiques rapides",s.showStats){model.updateSettings(s.copy(showStats=it))}
+        Toggle("Afficher les millièmes",s.digits==3){model.updateSettings(s.copy(digits=if(it)3 else 2))};Toggle("Masquer le temps en cours",s.hideTime){model.updateSettings(s.copy(hideTime=it))};Toggle("Mode focus",s.focus){model.updateSettings(s.copy(focus=it))};Toggle("Vignette du mode focus",s.vignette){model.updateSettings(s.copy(vignette=it))};Toggle("Afficher les touches",s.touchIndicator){model.updateSettings(s.copy(touchIndicator=it))};Toggle("Garder l’écran allumé",s.keepAwake){model.updateSettings(s.copy(keepAwake=it))};Toggle("Aperçu 2D du mélange",s.cube){model.updateSettings(s.copy(cube=it))};Toggle("Statistiques rapides",s.showStats){model.updateSettings(s.copy(showStats=it))}
         HorizontalDivider();Text("Apparence",style=MaterialTheme.typography.titleLarge)
         Toggle("Thème sombre",s.dark){model.updateSettings(s.copy(dark=it))}
         Toggle("Transitions entre onglets",s.tabMotion){model.updateSettings(s.copy(tabMotion=it))}
+        FontPicker("Police de l’interface",s.uiFont){model.updateSettings(s.copy(uiFont=it))}
+        FontPicker("Police du chronomètre",s.timerFont){model.updateSettings(s.copy(timerFont=it))}
         Text("Palette de couleurs",style=MaterialTheme.typography.titleMedium)
         ChoiceSwatches(accents.map{Swatch(it.name,it.rgb,s.accent==it.rgb){model.updateSettings(s.copy(accent=it.rgb))}})
         OutlinedTextField(rgb,{rgb=it.take(6)},label={Text("Accent hexadécimal (RRGGBB)")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -306,7 +346,7 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
         WallpaperControls(model,s)
         Text("Le fond et la palette sont indépendants. Les couleurs d’accent s’adaptent au contraste du thème.",style=MaterialTheme.typography.bodySmall)
         TextButton(onClick={model.updateSettings(s.copy(accent=DEFAULT_ACCENT,backgroundId=DEFAULT_BACKGROUND))}){Text("Restaurer les couleurs par défaut")}
-        HorizontalDivider();Text("Khûbe 0.5.0-alpha03",style=MaterialTheme.typography.titleMedium);Text("Android 8+. Historique et statistiques avancées. Bluetooth, 3D et mélanges à état aléatoire : à venir.",style=MaterialTheme.typography.bodySmall)
+        HorizontalDivider();Text("Khûbe 0.5.0-alpha04",style=MaterialTheme.typography.titleMedium);Text("Android 8+. Historique et statistiques avancées. Bluetooth, 3D et mélanges à état aléatoire : à venir.",style=MaterialTheme.typography.bodySmall)
     }
     rename?.let{r->AlertDialog(onDismissRequest={rename=null},title={Text("Renommer")},text={OutlinedTextField(editName,{editName=it.take(60)},singleLine=true)},confirmButton={TextButton(onClick={model.renameSession(r,editName);rename=null},enabled=editName.isNotBlank()){Text("Enregistrer")}},dismissButton={TextButton(onClick={rename=null}){Text("Annuler")}})}
     delete?.let{r->AlertDialog(onDismissRequest={delete=null},title={Text("Supprimer ${r.name} et ses résolutions ?")},confirmButton={TextButton(onClick={model.removeSession(r);delete=null}){Text("Supprimer")}},dismissButton={TextButton(onClick={delete=null}){Text("Annuler")}})}
@@ -314,6 +354,14 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
 @Composable private fun Toggle(label:String,checked:Boolean,change:(Boolean)->Unit){Row(Modifier.fillMaxWidth().heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked,onCheckedChange=change)}}
 @Composable private fun RecordOverlay(close:()->Unit){val t=remember{Animatable(0f)};val particles=remember{List(48){Random.nextFloat() to Random.nextFloat()}};val primary=MaterialTheme.colorScheme.primary;LaunchedEffect(Unit){t.animateTo(1f,tween(2300));delay(1100);close()};Box(Modifier.fillMaxSize()){Canvas(Modifier.fillMaxSize()){particles.forEachIndexed{i,(a,b)->val x=(.5f+(a-.5f)*t.value*1.5f)*size.width;val y=(.25f-.3f*sin(t.value*PI).toFloat()+t.value*t.value*(.65f+b*.35f))*size.height;drawRect(listOf(primary,Color(0xFFFFD83D),Color(0xFF48BE8C),Color(0xFF86A5FF))[i%4].copy(alpha=(1-t.value).coerceIn(0f,1f)),Offset(x,y),Size(7.dp.toPx(),10.dp.toPx()))}};Surface(Modifier.align(Alignment.TopCenter).padding(start=20.dp,top=80.dp,end=20.dp),shape=RoundedCornerShape(18.dp),tonalElevation=8.dp){Text("✦ Nouveau record personnel !",Modifier.padding(14.dp),fontWeight=FontWeight.Bold)}}}
 
+@Composable private fun FontPicker(label:String,selected:String,choose:(String)->Unit){
+    var open by remember{mutableStateOf(false)}
+    Text(label,style=MaterialTheme.typography.titleSmall)
+    Box(Modifier.fillMaxWidth()){
+        OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text((fontChoices.firstOrNull{it.first==selected}?.second?:"Moderne")+"  ·  12.48  ▾",fontFamily=fontFamily(selected))}
+        DropdownMenu(open,{open=false}){fontChoices.forEach{(id,name)->DropdownMenuItem(text={Text("$name  ·  12.48",fontFamily=fontFamily(id))},onClick={choose(id);open=false})}}
+    }
+}
 private data class Swatch(val label:String,val color:Long,val selected:Boolean,val select:()->Unit)
 @Composable private fun ChoiceSwatches(choices:List<Swatch>){
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)){

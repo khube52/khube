@@ -57,6 +57,13 @@ object CoreChecks {
         verify(!validPuzzleScramble("444","3Rw U"),"4x4 rejects invalid width")
         verify(!validPuzzleScramble("unknown","R U"),"Unknown puzzle rejected")
         verify(personalBestIndices(listOf(Result(10000,Penalty.NONE),Result(0,Penalty.DNF),Result(9000,Penalty.PLUS_TWO),Result(9000,Penalty.NONE),Result(9000,Penalty.NONE),Result(8500,Penalty.NONE)))==setOf(3,5),"Historical PBs only strict improvements")
+        // F2L reference digest from v0.4.12 web SVG generator: polygon order, colors,
+        // target markers, face/row/column across all 164 configurations.
+        val canonical=cases.filter{it.family=="F2L"}.sortedBy{it.id}.joinToString("\n"){c->c.id+"|"+caseTiles(c).joinToString(";"){t->listOf(t.face?.name?:"",t.row,t.col,(t.color and 0xffffffL).toString(16).padStart(6,'0'),t.target).joinToString(",")}}
+        val digest=java.security.MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray()).joinToString(""){"%02x".format(it)}
+        verify(digest=="5c147adbd369bf8672193e71ed6734525f674e0c110347c2e0756d1507e84ee5","Web F2L diagram parity: $digest")
+        for(c in cases){val tiles=caseTiles(c);verify(tiles.all{it.corners.size==4&&it.corners.all{p->p.x in 0f..170f&&p.y in 0f..174f}},"Diagram bounds ${c.id}");verify(tiles.count{it.target}==(if(c.family=="F2L")5 else 0),"Target stickers ${c.id}");if(c.family!="F2L"){verify(tiles.count{it.face==Face.U}==9,"Top face ${c.id}");for(f in listOf(Face.B,Face.L))verify(tiles.count{it.face==f}==3,"Hidden edge $f ${c.id}")}}
+        for(p in puzzles){val n=p.order;val start=PuzzleDiagram.solved(n);val sig=start.signature();verify(sig.length==6*n*n,"Facelet count ${p.id}");val turns=if(n>=4)listOf("R","U","F","D","L","B","Rw","Uw","Fw")+(if(n>=6)listOf("3Rw","3Uw")else emptyList())else listOf("R","U","F","D","L","B");for(m in turns){verify((1..4).fold(start){c,_->c.turn(m)}.signature()==sig,"Four turns ${p.id} $m");verify(start.turn(m).turn(m+"'").signature()==sig,"Inverse ${p.id} $m")};repeat(8){val mix=puzzleScramble(p.id,random);val state=PuzzleDiagram.fromScramble(p.id,mix);val signatureN=state.signature();verify(signatureN.groupingBy{it}.eachCount().values.all{it==n*n}&&signatureN.length==6*n*n,"Color conservation ${p.id}");val reversed=mix.split(' ').asReversed().map{if(it.endsWith("2"))it else if(it.endsWith("'"))it.dropLast(1)else it+"'"};verify(reversed.fold(state){c,m->c.turn(m)}.signature()==sig,"Scramble inverse ${p.id}");if(n==3)verify(signatureN==Cube.solved().apply(parseAlg(mix)).signature(),"3x3 preview matches trainer")}}
         println("PASS: $checks checks, ${cases.size} catalogue cases, ${cases.sumOf{it.algorithms.size}} algorithms")
         return checks
     }
