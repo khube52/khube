@@ -1117,3 +1117,24 @@ html[data-cube-model=stickerless] :is(.cube-face,.turn-cubie-face) .sticker[data
 html[data-cube-model=stickerless] :is(.cube-face,.turn-cubie-face) .sticker[data-piece="3"]{border-radius:8% 38% 38% 8%}
 html[data-cube-model=stickerless] :is(.cube-face,.turn-cubie-face) .sticker[data-piece="5"]{border-radius:38% 8% 8% 38%}
 html[data-cube-model=stickerless] :is(.cube-face,.turn-cubie-face) .sticker[data-piece="7"]{border-radius:38% 38% 8% 8%}
+
+/* Summary and focus: all widgets follow the same visibility rules. */
+#page-timer #last-solve-widget,#page-timer #last-solve-widget.floating-widget,#last-solve-content{overflow:hidden;overscroll-behavior:none;scrollbar-width:none}
+#last-solve-widget::-webkit-scrollbar,#last-solve-content::-webkit-scrollbar{display:none}
+#page-timer #last-solve-widget.sized-widget{height:auto;min-width:225px}
+#page-timer #last-solve-widget .widget-resize-y{display:none}
+#last-solve-widget .split-total{display:flex;align-items:baseline;justify-content:space-between;text-align:left;gap:6px;flex-wrap:wrap}
+.split-delta{font:600 12px var(--ui-font,inherit);white-space:nowrap}
+.split-delta.faster{color:#39ab69}.split-delta.slower{color:#e45858}.split-delta.even{color:var(--muted)}
+html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] .split-delta.slower{color:#be3030}
+.shell.practice-focus[data-page=timer] #last-solve-widget,.shell.practice-focus[data-page=timer] #metrics-widget,.shell.practice-focus[data-page=timer] #last-solve-mobile{display:none!important}
+.widget-user-hidden{display:none!important}
+.shell:has(#last-solve-widget.widget-user-hidden) #last-solve-mobile{display:none!important}
+.widget-close{font-size:18px;line-height:1;flex:none}
+#last-solve-widget .rail-head>span{min-width:0;max-width:none;flex:1}
+#last-solve-widget .split-note{line-height:1.2;font-size:10px}
+#instant-tps{position:fixed;bottom:12px;right:12px;z-index:9;display:grid;gap:2px;text-align:right;font-variant-numeric:tabular-nums;padding:7px 10px}
+#instant-tps[hidden]{display:none}
+#instant-tps span{font-size:10px;color:var(--muted)}#instant-tps strong{font-family:var(--clock-font);font-size:22px}
+@media(max-height:640px) and (min-width:900px){#last-solve-widget .split-table th,#last-solve-widget .split-table td{padding-top:2px;padding-bottom:2px}#last-solve-widget .split-note{display:none}}
+@media(max-width:720px){#instant-tps{bottom:calc(65px + env(safe-area-inset-bottom,0px));right:8px}#page-timer .rail-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
