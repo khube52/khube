@@ -1144,3 +1144,9 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
 .training-catalog-actions #training-random{flex:0 0 auto}
 @media(min-width:900px){#page-training[data-detail=true] #training-case-head{position:fixed;left:12px;bottom:12px;transform:none}}
 @media(max-width:720px){.training-catalog-actions{align-items:stretch;flex-direction:column}.training-catalog-actions .training-bulk{justify-content:flex-start}}
+
+.achievement-toast{position:fixed;right:14px;bottom:14px;z-index:1200;display:flex;align-items:center;gap:12px;width:min(330px,calc(100vw - 28px));padding:12px 14px;background:#1b2838;color:#f1f5f9;border:1px solid #42546a;border-left:3px solid #73b5e4;border-radius:6px;box-shadow:0 12px 36px #0005;text-align:left;pointer-events:none}
+.achievement-toast[hidden]{display:none}
+.achievement-toast-icon{width:46px;height:46px;flex:none;display:grid;place-items:center;background:#33475d;border:1px solid #637d9a;color:#ffda8b;font-size:26px;border-radius:4px}
+.achievement-toast>div{display:grid;gap:4px;min-width:0}.achievement-toast>div>span{font-size:10px;color:#99c9f0;text-transform:uppercase;letter-spacing:.08em}.achievement-toast strong{font-size:15px}.achievement-toast small{font-size:11px;color:#c3d0df;line-height:1.35}
+@media(max-width:720px){.achievement-toast{bottom:calc(68px + env(safe-area-inset-bottom,0px));right:8px;width:min(330px,calc(100vw - 16px))}}
