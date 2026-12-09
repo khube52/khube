@@ -48,7 +48,7 @@ public final class KhubeTrainingFragment extends Fragment {
         if(state!=null){family=state.getString("family","F2L");if(family.isEmpty())family="F2L";filter=state.getInt("filter",state.getBoolean("unlearned")?1:0);}
         scroll=new ScrollView(c);
         scroll.setFillViewport(true); scroll.setClipToPadding(false);
-        scroll.setPadding(dp(14),dp(76),dp(14),dp(76));
+        scroll.setPadding(dp(14),dp(104),dp(14),dp(76));
         body=new LinearLayout(c); body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         cases.clear();
