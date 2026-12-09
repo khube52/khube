@@ -25,6 +25,26 @@ object CoreChecks {
         verify(Result(1000,Penalty.PLUS_TWO).effective==3000.0,"Plus two")
         verify(!isNewRecord(emptyList(),Result(1000,Penalty.NONE)),"First solve not record");verify(!isNewRecord(r,Result(8000,Penalty.PLUS_TWO)),"Tie not PB");verify(isNewRecord(r,Result(9999,Penalty.NONE)),"Strict PB");verify(!isNewRecord(r,Result(0,Penalty.DNF)),"DNF not PB")
         verify(formatTime(62349,2)=="1:02.34"&&formatTime(62349,3)=="1:02.349","Display truncation")
+        val samples=Random(1701);val sampleResults=List(1300){Result(samples.nextLong(1000,90000),Penalty.entries[samples.nextInt(10).let{if(it<8)0 else if(it==8)1 else 2}])}
+        for(n in listOf(3,5,12,50,100,1000)){
+            val series=rollingAverages(sampleResults,n)
+            for(i in series.indices)verify(series[i]==average(sampleResults.take(i+1),n),"Rolling average $n at $i")
+            verify(bestAverage(sampleResults,n)==series.filterNotNull().minOrNull(),"Best average $n")
+        }
+        verify(bestAverage(List(12){Result((it+1)*1000L,Penalty.NONE)},5)==3000.0,"Historical best")
+        verify(rollingAverages(emptyList(),5).isEmpty(),"Empty series")
+        verify(backgroundChoice("missing").id==DEFAULT_BACKGROUND,"Invalid background fallback")
+        verify(accents.first().rgb==DEFAULT_ACCENT,"Default accent")
+        verify(backgrounds.map{it.id}.distinct().size==backgrounds.size,"Background IDs unique")
+        for (dark in listOf(false,true)) for (bg in backgrounds) for (a in accents.map{it.rgb}+listOf(0xFF000000L,0xFFFFFFFFL,bg.color(dark))) {
+            val theme=themeColors(dark,bg.id,a)
+            verify(theme.background==bg.color(dark),"Solid background")
+            verify(contrast(theme.ink,theme.background)>=4.5 && contrast(theme.ink,theme.surface)>=4.5,"Text contrast")
+            verify(contrast(theme.primary,theme.background)>=4.5 && contrast(theme.primary,theme.surface)>=4.5,"Accent contrast")
+            verify(contrast(theme.primary,theme.onPrimary)>=4.5,"Button contrast")
+            verify(contrast(theme.secondaryInk,theme.background)>=4.5 && contrast(theme.secondaryInk,theme.surface)>=4.5,"Secondary ink contrast")
+            verify(contrast(theme.container,theme.onContainer)>=4.5,"Container contrast")
+        }
         val solved=Cube.solved();val signature=solved.signature();for(m in listOf("U","R","F","D","L","B","M","E","S","x","y","z","Rw","Lw","Uw","Dw","Fw","Bw")){
             verify(solved.apply(List(4){m}).signature()==signature,"Four turns $m");verify(solved.apply(listOf(m)+inverse(listOf(m))).signature()==signature,"Inverse $m")
         }

@@ -5,6 +5,8 @@ import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.room.Room
+import androidx.room.withTransaction
+import android.net.Uri
 import io.khube.core.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -88,5 +90,24 @@ class KhubeModel(app: Application) : AndroidViewModel(app) {
     fun mark(row:CaseProgress) { viewModelScope.launch { dao.upsert(row) } }
     fun train(c:AlgCase,alg:String=c.algorithms.first()) { if(writePending)return;cancel();training=c;trainingAlg=alg;trainingCase.value=c }
     fun stopTraining() { if(writePending)return;cancel();training=null;trainingCase.value=null }
+    private fun backupTask(block:suspend ()->String){
+        if(writePending||engine.phase !in listOf(Phase.IDLE,Phase.FINISHED))return
+        writePending=true;paint()
+        viewModelScope.launch{try{notice.value=withContext(Dispatchers.IO){block()}}catch(e:CancellationException){throw e}catch(e:Exception){error.value="Sauvegarde : ${e.message}"}finally{writePending=false;paint()}}
+    }
+    fun exportBackup(uri:Uri,csv:Boolean)=backupTask{
+        val backup=db.withTransaction{Backup(dao.allSessions(),dao.allSolves(),dao.allProgress(),dao.allAttempts())}
+        val text=if(csv)backup.csv() else backup.json()
+        val resolver=getApplication<Application>().contentResolver
+        requireNotNull(resolver.openOutputStream(uri,"wt")){"Impossible d’ouvrir le fichier"}.bufferedWriter(Charsets.UTF_8).use{it.write(text)}
+        "Export terminé · ${backup.solves.size} résolutions"
+    }
+    fun importBackup(uri:Uri)=backupTask{
+        val resolver=getApplication<Application>().contentResolver
+        val backup=requireNotNull(resolver.openInputStream(uri)){"Impossible de lire le fichier"}.use{Backup.read(it)}
+        val count=db.withTransaction{dao.mergeSessions(backup.sessions);val solves=dao.mergeSolves(backup.solves).count{it!=-1L};dao.mergeProgress(backup.progress);val attempts=dao.mergeAttempts(backup.attempts).count{it!=-1L};solves to attempts}
+        "Import terminé · ${count.first} résolutions et ${count.second} essais ajoutés"
+    }
+    fun dismissMessage(){ error.value=null;notice.value="" }
     fun dismissRecord() { record.value=null }
 }

@@ -4,10 +4,10 @@
 |---|---|---|
 | 5.0 | Projet natif et moteur JVM créés | Build APK CI, dépendances transitives et licences, tests Android |
 | 5.1 | Moteur chrono/inspection/multiphase testé, UI écrite | Validation tactile, génération random-state, réglages Cubic Timer restants |
-| 5.2 | Room/DataStore, sessions, historique et premiers graphes écrits | Validation stockage, import/export Web, statistiques avancées |
+| 5.2 | Room/DataStore, filtres, historique, moyennes historiques, graphiques et sauvegarde Android codés | Validation stockage/flux Android, import Web, import CSV |
 | 5.3 | Catalogue intégral et moteur de notation portés/testés, interface manuelle écrite | Tests UI, modes virtuel, AUF, algorithmes personnels, progression avancée |
 | 5.4 | À faire | BLE Gen4, pertes de paquets, inspection et exercices connectés |
-| 5.5 | Premiers thèmes et confettis écrits | 3D, fonds/opacité/flou, presets, audio et succès |
+| 5.5 | Palettes et fonds unis, contraste, indicateur de contact et confettis codés | 3D, fonds/opacité/flou, presets, audio et succès |
 | 5.6 | À faire | Emulateur, GAN physique, performance, APK signé |
 
 ## Choix d'architecture
@@ -17,3 +17,5 @@
 - `cfop.tsv`: export exact des identifiants, familles, slots, mises en position, variantes et signatures. Les données de référence conservent leurs notices MIT. Les médias privés des presets web ne sont pas inclus.
 - Pas de prétention à la parité complète Cubic Timer. Référence fonctionnelle : https://github.com/hato-ya/CubicTimer/blob/master/app/src/main/res/xml/prefs.xml . Appui/inspection/précision/saisie/multiphase/affichage/statistiques de session sont dans le premier incrément ; sons, croix/X-cross, stackmat, timers externes, swipe, alertes et réglages avancés restent à faire.
 - La branche `android-native` ne remplace pas `master`. Le workflow Pages existant est conservé.
+
+Alpha02 : 10 436 vérifications JVM réussies. La validation tactile de l’alpha01 a été confirmée par l’utilisateur. Les nouvelles interfaces, sauvegardes et réglages doivent encore être validés sur téléphone.

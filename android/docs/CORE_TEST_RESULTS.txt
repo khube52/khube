@@ -1,1 +1,1 @@
-PASS: 1569 checks, 258 catalogue cases, 862 algorithms
+PASS: 10436 checks, 258 catalogue cases, 862 algorithms

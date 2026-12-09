@@ -1,6 +1,6 @@
-# Khûbe Android 0.5.0-alpha01
+# Khûbe Android 0.5.0-alpha02
 
-Première livraison native (phases 5.0–5.1 partielles, premières briques 5.2–5.3). Projet Kotlin / Compose, sans WebView ni connexion réseau requise à l'exécution. Android 8 (API 26) et supérieur, SDK de compilation 35, JDK 17, Gradle 8.9. Le projet web v0.4.12 reste distinct.
+Deuxième alpha native : corrections d’ergonomie et phase 5.2, historique et statistiques avancées. Projet Kotlin / Compose, sans WebView ni connexion réseau requise à l'exécution. Android 8 (API 26) et supérieur, SDK de compilation 35, JDK 17, Gradle 8.9. Le projet web v0.4.12 reste distinct.
 
 ## Compiler
 
@@ -16,13 +16,22 @@ APK attendu : `app/build/outputs/apk/debug/app-debug.apk`. Il s'agit d'une versi
 
 - Chrono tactile manuel, appui prolongé réglable, inspection avec seuils 15/17 s, vibrations, précision 2/3 décimales, étapes manuelles, saisie, +2/DNF.
 - Mélanges provisoires à mouvements aléatoires (explicitement non WCA), aperçu du cube 2D optionnel, mode focus.
-- Room : sessions, historiques, commentaires, pénalités, sélection et progression CFOP. DataStore : réglages, couleur RGB et thèmes. Navigation native, polices monospace.
+- Room : sessions, historiques, commentaires, pénalités, sélection et progression CFOP. DataStore : réglages, couleur RGB et thèmes. Navigation native, police sans empattement et chiffres tabulaires.
 - Statistiques de session, graphiques Canvas, notification/confettis pour un record strict. Catalogue exporté de Khûbe Web : 258 cas, 862 séquences validées mathématiquement. Entraînement manuel, aperçu 2D pas à pas, sélection de cas et choix d'algorithme.
 
 ## Vérification
 
-Le moteur Kotlin pur compile avec kotlinc 1.9.0/JDK 21 dans l'environnement de travail. `bash scripts/test-core.sh` a exécuté 1 569 vérifications, notamment les seuils d'inspection, les inversions, les signatures exactes et toutes les alternatives CFOP. Le SDK Android et Gradle n'étaient pas disponibles localement et le téléchargement a échoué (DNS). L'analyse syntaxique des fichiers Android sans leurs dépendances ne remplace ni une compilation Android ni un test instrumenté. Le workflow doit confirmer la compilation et les tests Gradle. Aucune validation visuelle, sur émulateur ou téléphone, n'est revendiquée.
+Le moteur Kotlin pur compile avec kotlinc 1.9.0/JDK 21 dans l'environnement de travail. `bash scripts/test-core.sh` a exécuté 10 436 vérifications, notamment les seuils d'inspection, les inversions, les signatures exactes et toutes les alternatives CFOP. Le SDK Android et Gradle n'étaient pas disponibles localement et le téléchargement a échoué (DNS). L'analyse syntaxique des fichiers Android sans leurs dépendances ne remplace ni une compilation Android ni un test instrumenté. Le workflow doit confirmer la compilation et les tests Gradle. Aucune validation visuelle, sur émulateur ou téléphone, n'est revendiquée.
 
 ## À faire
 
-Mélanges à état aléatoire, répétition explicite du mélange, sons/voix, alertes complètes, imports/exports/migration Web, moyennes historiques et comparaisons, entraînement virtuel et connecté, AUF/pondération/algorithmes personnalisés, Bluetooth GAN, replay/CFOP connecté, rendu 3D, presets complets/easter eggs/succès, accessibilité et validation sur téléphone. Voir `docs/SPECIFICATION.md` et `docs/ROADMAP.md`.
+Mélanges à état aléatoire, répétition explicite du mélange, sons/voix, alertes complètes, migration Web, sauvegarde des réglages et import CSV, entraînement virtuel et connecté, AUF/pondération/algorithmes personnalisés, Bluetooth GAN, replay/CFOP connecté, rendu 3D, presets complets/easter eggs/succès, accessibilité et validation sur téléphone. Voir `docs/SPECIFICATION.md` et `docs/ROADMAP.md`.
+
+## Nouveautés alpha02
+
+- Chrono centré dans une zone symétrique, hauteur réservée pour navigation et titres ; messages superposés sans déplacement du contenu. Statistiques et cartes alignées, Roboto/sans-serif avec chiffres tabulaires. Le maintien et l’armement conservent leurs couleurs d’état.
+- Huit palettes d’accent nommées (Ardoise, Océan, Sauge, Émeraude, Lavande, Ambre, Rose, Graphite), accent personnalisé hexadécimal. Huit fonds unis indépendants (Papier, Graphite, Ardoise, Océan, Sauge, Sable, Lavande, Rose poudré), chacun décliné en clair/sombre. Les couleurs choisies persistent dans DataStore ; l’accent affiché est adapté pour maintenir un contraste d’au moins 4,5:1 avec le fond et la surface. Le rouge par défaut de l’alpha01 est remplacé par Ardoise lors de la migration.
+- Indicateur de contact facultatif (activé par défaut) dans la zone tactile du chrono principal et de l’entraînement : contour et repère dès le toucher, vert à l’armement, retiré au relâchement ou à l’annulation du geste. Aucun changement de la machine d’état de chronométrage.
+- Phase 5.2 : recherche, filtres, moyennes glissantes et historiques jusqu’à ao1000, courbes interactives, statistiques du jour et comparaison des sessions. Sauvegarde JSON Android et export CSV via le sélecteur de fichiers système. Import JSON Android transactionnel en fusion, sans écrasement des identifiants existants. Ne restaure pas encore les sauvegardes Web ni les préférences.
+- Mise à jour APK : les signatures debug des runners peuvent différer. Ne pas désinstaller une version contenant des données sans sauvegarde. La version alpha01 ne dispose pas encore du nouvel export JSON ; préserver cette installation si une mise à jour est refusée.
+- Tests JVM : 10 436 vérifications, notamment les moyennes, les 176 combinaisons fond/accent et le catalogue. Le rendu Android, la persistance réelle et le contact tactile doivent être testés sur téléphone. Voir GitHub Actions pour la compilation réelle.
