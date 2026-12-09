@@ -1,5 +1,5 @@
 {
-  "name": "@khube/devices",
+  "name": "@tracube/devices",
   "version": "0.3.9",
   "private": true,
   "type": "module"

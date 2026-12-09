@@ -1,6 +1,6 @@
 {
   "appId": "com.khube52.khube",
-  "appName": "Khûbe",
+  "appName": "Tracube",
   "webDir": "../dist",
   "server": {
     "androidScheme": "https"
