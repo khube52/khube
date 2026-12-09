@@ -129,6 +129,35 @@ def apply(root):
         ('"com.aricneto.twistytimer.debug.fileprovider"', '"com.khube.mobile.debug.fileprovider"'),
         ("http://maven.google.com", "https://maven.google.com"),
     ])
+    # Retire JCenter-only preferences and colour picker dependencies.
+    patch_file(root, "build.gradle", [
+        ("    repositories {\n        jcenter()\n        google()",
+         "    repositories {\n        google()\n        mavenCentral()"),
+        ("    repositories {\n        jcenter()\n        maven { url \"https://jitpack.io\" }",
+         "    repositories {\n        mavenCentral()\n        maven { url \"https://jitpack.io\" }"),
+    ])
+    patch_file(root, "app/build.gradle", [
+        ("implementation 'com.takisoft.fix:preference-v7:26.0.1.0'",
+         "implementation 'androidx.preference:preference:1.1.0'"),
+        ("implementation 'com.pavelsikun:vintage-chroma:1.5'",
+         "// Khûbe uses a native RGB dialog instead."),
+        ("    jcenter()", "    mavenCentral()"),
+    ])
+    patch_file(root, JAVA+"activity/SettingsActivity.java", [
+        ("import com.takisoft.fix.support.v7.preference.PreferenceFragmentCompat;",
+         "import androidx.preference.PreferenceFragmentCompat;"),
+        ("void onCreatePreferencesFix(Bundle bundle, String rootKey)",
+         "void onCreatePreferences(Bundle bundle, String rootKey)"),
+    ])
+    patch_file(root, RES+"values/styles.xml", [
+        ('<style name="SettingsTheme" parent="PreferenceFixTheme.Light.NoActionBar">',
+         '<style name="SettingsTheme" parent="Theme.AppCompat.Light.NoActionBar">\n        <item name="preferenceTheme">@style/PreferenceThemeOverlay</item>'),
+    ])
+    patch_file(root, JAVA+"fragment/dialog/SchemeSelectDialogMain.java", [
+        ("import com.pavelsikun.vintagechroma.IndicatorMode;\nimport com.pavelsikun.vintagechroma.OnColorSelectedListener;\nimport com.pavelsikun.vintagechroma.colormode.ColorMode;",
+         "import com.aricneto.twistytimer.spans.ChromaDialogFixed.OnColorSelectedListener;"),
+        ("                    .colorMode(ColorMode.RGB)\n                    .indicatorMode(IndicatorMode.HEX)\n", ""),
+    ])
     shutil.copytree(HERE/"overlay", root, dirs_exist_ok=True)
     asset = root/"app/src/main/assets/khube_catalogue.json"
     asset.parent.mkdir(parents=True,exist_ok=True)
