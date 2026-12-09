@@ -2,7 +2,7 @@
 
 Branche autonome créée depuis master (Khûbe Web). Aucun fichier ni moteur Twisty Timer n'est nécessaire. L'ancien prototype reste sur android/twisty-foundation.
 
-## Version 0.2.0-rebuild
+## Version 0.3.0-rebuild
 
 - Android natif Java 17, API 26 minimum, AGP 8.7.3 / Gradle 8.9 / SDK 35. Aucun WebView ni bibliothèque runtime tierce.
 - Package distinct com.khube.nativeapp : installation côte à côte avec le prototype.
@@ -19,3 +19,5 @@ Depuis la racine du dépôt : compiler TypeScript avec tsc 5.8.3, exécuter node
 ## Limites
 Mélanges 3×3 par mouvements aléatoires, pas encore random-state WCA. Inspection, autres puzzles, import/export et migration des données du prototype, Bluetooth GAN/TPS matériels et reconstruction connectée restent à porter. Les animations du cube sont actuellement des transitions de stickers, non des rotations 3D de couches. Le déplacement libre/redimensionnement des panneaux, les presets secrets du Web et la réinitialisation de leurs positions ne sont pas encore portés. Les polices système Android sont des équivalents des familles Web ; le GIF animé requiert Android 9+ et le flou Android 12+. Les fonds sont atténués pour préserver le contraste. La révision pondérée est une heuristique, non un calendrier de répétition espacée. Les tests instrumentés Android et les essais sur appareils physiques restent nécessaires. Le PB affiché est global 3×3, toutes sessions, alors que Best affiche le record de la session.
 Les notices des données de Khûbe sont embarquées dans l'APK ; consulter THIRD_PARTY_NOTICES.md à la racine.
+
+La page Chrono ne défile plus : répartition adaptative des zones, version paysage, mode focus accessible dans l’en-tête. Le catalogue est groupé et ses schémas natifs reprennent exactement les formes produites par Khûbe Web. Les coches et la sélection sont indépendantes ; appui long pour entrer en mode sélection.
