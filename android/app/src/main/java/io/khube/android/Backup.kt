@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.khube.core.Penalty
 import io.khube.core.parseAlg
+import io.khube.core.validPuzzleScramble
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -21,7 +22,7 @@ internal data class Backup(val sessions:List<SessionRow>,val solves:List<SolveRo
         fun <T> array(rows:List<T>,encode:(T)->JSONObject)=JSONArray().apply{rows.forEach{put(encode(it))}}
         return JSONObject().put("format","khube-android-data").put("version",1)
             .put("sessions",array(sessions){JSONObject().put("id",it.id).put("name",it.name).put("createdAt",it.createdAt)})
-            .put("solves",array(solves){JSONObject().put("id",it.id).put("sessionId",it.sessionId).put("date",it.date).put("timeMs",it.timeMs).put("penalty",it.penalty).put("scramble",it.scramble).put("comment",it.comment).put("splits",it.splits).put("scrambleKind",it.scrambleKind).put("source",it.source)})
+            .put("solves",array(solves){JSONObject().put("id",it.id).put("sessionId",it.sessionId).put("date",it.date).put("timeMs",it.timeMs).put("penalty",it.penalty).put("scramble",it.scramble).put("comment",it.comment).put("splits",it.splits).put("scrambleKind",it.scrambleKind).put("source",it.source).put("puzzleId",it.puzzleId)})
             .put("progress",array(progress){JSONObject().put("caseId",it.caseId).put("learned",it.learned).put("selected",it.selected).put("preferred",it.preferred)})
             .put("attempts",array(attempts){JSONObject().put("id",it.id).put("caseId",it.caseId).put("date",it.date).put("timeMs",it.timeMs).put("source",it.source).put("success",it.success).put("algorithm",it.algorithm)})
             .toString()
@@ -29,7 +30,7 @@ internal data class Backup(val sessions:List<SessionRow>,val solves:List<SolveRo
     fun csv():String {
         fun quote(v:String)="\""+(if(v.firstOrNull() in listOf('=','+','-','@','\t','\r'))"'"+v else v).replace("\"","\"\"")+"\""
         val names=sessions.associate{it.id to it.name}
-        return buildString{append("id,session_id,session,date,time_ms,penalty,scramble,source,scramble_kind,splits,comment\r\n");solves.forEach{r->append(listOf(r.id,r.sessionId,names[r.sessionId].orEmpty(),Instant.ofEpochMilli(r.date).toString(),r.timeMs.toString(),r.penalty,r.scramble,r.source,r.scrambleKind,r.splits,r.comment).joinToString(",",transform=::quote));append("\r\n")}}
+        return buildString{append("id,session_id,session,puzzle,date,time_ms,penalty,scramble,source,scramble_kind,splits,comment\r\n");solves.forEach{r->append(listOf(r.id,r.sessionId,names[r.sessionId].orEmpty(),r.puzzleId,Instant.ofEpochMilli(r.date).toString(),r.timeMs.toString(),r.penalty,r.scramble,r.source,r.scrambleKind,r.splits,r.comment).joinToString(",",transform=::quote));append("\r\n")}}
     }
     companion object {
         fun read(input:InputStream):Backup {
@@ -44,7 +45,7 @@ internal data class Backup(val sessions:List<SessionRow>,val solves:List<SolveRo
             fun <T> unique(rows:List<T>,key:(T)->String){require(rows.map(key).toSet().size==rows.size){"Identifiants dupliqués"}}
             fun source(s:String)=s.also{require(it in listOf("manual","virtual","gan")){"Source invalide"}}
             val sessions=rows("sessions"){SessionRow(it.id("id"),it.str("name",60,true),it.num("createdAt"))};unique(sessions){it.id};val ids=sessions.map{it.id}.toSet()
-            val solves=rows("solves"){j->val row=SolveRow(j.id("id"),j.id("sessionId"),j.num("date"),j.num("timeMs"),Penalty.valueOf(j.str("penalty",20)).name,j.str("scramble",4096),j.str("comment",2000),j.str("splits",256),j.str("scrambleKind",30),source(j.str("source",20)));require(row.sessionId in ids&&row.timeMs<=86_400_000&&row.scrambleKind in listOf("random-turns","random-state"));parseAlg(row.scramble);require(row.splits.isEmpty()||row.splits.split(',').all{it.toLongOrNull()!=null});row.result();row};unique(solves){it.id}
+            val solves=rows("solves"){j->val row=SolveRow(j.id("id"),j.id("sessionId"),j.num("date"),j.num("timeMs"),Penalty.valueOf(j.str("penalty",20)).name,j.str("scramble",4096),j.str("comment",2000),j.str("splits",256),j.str("scrambleKind",30),source(j.str("source",20)),j.optString("puzzleId","333"));require(row.sessionId in ids&&row.timeMs<=86_400_000&&row.scrambleKind in listOf("random-turns","random-state"));require(validPuzzleScramble(row.puzzleId,row.scramble)){"Mélange ou catégorie invalide"};require(row.splits.isEmpty()||row.splits.split(',').all{it.toLongOrNull()!=null});row.result();row};unique(solves){it.id}
             val progress=rows("progress"){j->CaseProgress(j.id("caseId"),j.bool("learned"),j.bool("selected"),j.str("preferred",4096).also{if(it.isNotBlank())parseAlg(it)})};unique(progress){it.caseId}
             val attempts=rows("attempts"){j->AttemptRow(j.id("id"),j.id("caseId"),j.num("date"),j.num("timeMs").also{require(it<=86_400_000)},source(j.str("source",20)),j.bool("success"),j.str("algorithm",4096).also{parseAlg(it)})};unique(attempts){it.id}
             return Backup(sessions,solves,progress,attempts)

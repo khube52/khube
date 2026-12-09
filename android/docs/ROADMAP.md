@@ -19,3 +19,7 @@
 - La branche `android-native` ne remplace pas `master`. Le workflow Pages existant est conservé.
 
 Alpha02 : 10 436 vérifications JVM réussies. La validation tactile de l’alpha01 a été confirmée par l’utilisateur. Les nouvelles interfaces, sauvegardes et réglages doivent encore être validés sur téléphone.
+
+### Alpha03
+- Révision des écrans Chrono/Historique/Stats, catégories 2×2–7×7 et OH/BLD, migration Room non destructive 1→2, fond local et transitions. Portage connecté CFOP et BLE, mélanges uniformes et rendu 3D restent à faire.
+- Tests manuels à faire : appui dans chacune des zones libres et contrôle de non-déclenchement sur boutons ; inspection focus ; +2/DNF/suppression ; migration depuis alpha02 ; changement d'événement ; GIF/WebP en avant-plan/arrière-plan ; graphiques avec DNF et longs historiques ; portrait/paysage. Aucune validation Android physique n'est revendiquée.

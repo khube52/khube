@@ -51,6 +51,12 @@ object CoreChecks {
         val random=Random(42);repeat(50){val a=randomTurns(random=random);val c=solved.apply(a);verify(c.stickers.size==54&&c.stickers.map{it.p to it.n}.distinct().size==54,"Sticker geometry");verify(c.apply(inverse(a)).exact(),"Scramble inversion")}
         val cases=readCatalog(catalogue);verify(cases.groupingBy{it.family}.eachCount()==mapOf("F2L" to 164,"OLL" to 57,"PLL" to 21,"2-look OLL" to 10,"2-look PLL" to 6),"Catalogue families")
         for(c in cases){verify(c.initial().signature()==c.expected,"Ported state ${c.id}");verify(!c.reached(c.initial()),"Case begins unsolved ${c.id}");for(a in c.algorithms)verify(c.valid(a),"Algorithm ${c.id}: $a")}
+        verify(puzzles.map{it.id}.distinct().size==8,"Unique puzzle IDs")
+        for(p in puzzles)repeat(100){val mix=puzzleScramble(p.id,random);verify(validPuzzleScramble(p.id,mix),"Puzzle scramble ${p.id}");verify(mix.split(' ').size==p.length,"Puzzle length ${p.id}")}
+        verify(!validPuzzleScramble("222","Rw U"),"2x2 rejects wide moves")
+        verify(!validPuzzleScramble("444","3Rw U"),"4x4 rejects invalid width")
+        verify(!validPuzzleScramble("unknown","R U"),"Unknown puzzle rejected")
+        verify(personalBestIndices(listOf(Result(10000,Penalty.NONE),Result(0,Penalty.DNF),Result(9000,Penalty.PLUS_TWO),Result(9000,Penalty.NONE),Result(9000,Penalty.NONE),Result(8500,Penalty.NONE)))==setOf(3,5),"Historical PBs only strict improvements")
         println("PASS: $checks checks, ${cases.size} catalogue cases, ${cases.sumOf{it.algorithms.size}} algorithms")
         return checks
     }

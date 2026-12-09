@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -36,6 +37,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -95,51 +101,72 @@ private fun KhubeApp(model:KhubeModel,s:Settings){
     val sessions by model.sessions.collectAsStateWithLifecycle()
     val solves by model.solves.collectAsStateWithLifecycle()
     val active=sessions.firstOrNull{it.id==s.sessionId}?:sessions.firstOrNull()
-    val history=solves.filter{it.sessionId==active?.id}
+    val categorySolves=remember(solves,s.puzzleId){solves.filter{it.puzzleId==s.puzzleId}}
+    val history=remember(categorySolves,active?.id){categorySolves.filter{it.sessionId==active?.id}}
+    val lastSaved by model.lastSaved.collectAsStateWithLifecycle()
+    var touch by remember { mutableStateOf<Offset?>(null) }
     val training by model.trainingCase.collectAsStateWithLifecycle()
     val record by model.record.collectAsStateWithLifecycle()
     val error by model.error.collectAsStateWithLifecycle()
     val notice by model.notice.collectAsStateWithLifecycle()
     val busy=frame.phase !in listOf(Phase.IDLE,Phase.FINISHED)||frame.pending
-    val focus=s.focus && (tab==Tab.TIMER||tab==Tab.TRAINING) && frame.phase in listOf(Phase.ARMED,Phase.RUNNING)
+    val focus=s.focus && (tab==Tab.TIMER||tab==Tab.TRAINING) && (frame.phase in listOf(Phase.ARMED,Phase.RUNNING,Phase.INSPECTION)||frame.remaining!=null)
     val haptic=LocalHapticFeedback.current
     LaunchedEffect(model){while(true){withFrameNanos{model.pulse()}}}
     LaunchedEffect(s.vibration){model.inspectionAlert.collect{if(s.vibration)haptic.performHapticFeedback(HapticFeedbackType.LongPress)}}
     BackHandler(busy||training!=null||tab!=Tab.TIMER){if(busy)model.cancel()else if(training!=null)model.stopTraining()else tab=Tab.TIMER}
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)){
-        Scaffold(containerColor=MaterialTheme.colorScheme.background,bottomBar={
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).then(if(tab==Tab.TIMER) Modifier.timerGesture(model,s.vibration,haptic){touch=it} else Modifier)){
+        WallpaperLayer(s)
+        Scaffold(containerColor=Color.Transparent,bottomBar={
             // Reserve the navigation height so the timer never jumps when focus starts.
-            NavigationBar(modifier=if(focus) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
-                Tab.entries.forEach{t->NavigationBarItem(selected=tab==t,onClick={if(!busy){if(t!=Tab.TRAINING)model.stopTraining();tab=t}},icon={Text(t.glyph,fontSize=22.sp)},label={Text(t.label,fontSize=10.sp)},enabled=!busy&&!focus)}
+            NavigationBar(containerColor=MaterialTheme.colorScheme.surface.copy(alpha=.96f),modifier=if(focus) Modifier.alpha(0f).clearAndSetSemantics {} else Modifier) {
+                Tab.entries.filter{it!=Tab.SETTINGS}.forEach{t->NavigationBarItem(selected=tab==t,onClick={if(!busy){if(t!=Tab.TRAINING)model.stopTraining();tab=t}},icon={TabIcon(t)},label={Text(t.label,fontSize=10.sp)},enabled=!busy&&!focus)}
             }
         }){padding->Column(Modifier.fillMaxSize().padding(padding)){
             BoxWithConstraints(Modifier.fillMaxWidth().height(56.dp).padding(horizontal=12.dp),contentAlignment=Alignment.Center){
                 if(!focus){
                     val side=(maxWidth*.25f).coerceAtMost(100.dp)
                     Text("khûbe",Modifier.align(Alignment.CenterStart).width(side),fontWeight=FontWeight.SemiBold,fontSize=21.sp,color=MaterialTheme.colorScheme.onBackground,maxLines=1)
-                    Text(if(tab==Tab.TIMER)active?.name?:"…" else tab.label,Modifier.padding(horizontal=side+4.dp).fillMaxWidth(),style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    if(tab==Tab.TIMER){Box(Modifier.align(Alignment.Center).padding(horizontal=side+4.dp)){PuzzleSelector(model,s,!busy,active?.name.orEmpty())}}
+                    else Text(if(tab==Tab.HISTORY||tab==Tab.STATS)tab.label+" · "+puzzle(s.puzzleId).label.take(3) else tab.label,Modifier.padding(horizontal=side+4.dp).fillMaxWidth(),style=MaterialTheme.typography.titleMedium,textAlign=TextAlign.Center,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    IconButton(onClick={if(!busy){model.stopTraining();tab=if(tab==Tab.SETTINGS)Tab.TIMER else Tab.SETTINGS}},enabled=!busy,modifier=Modifier.align(Alignment.CenterEnd)){Icon(Icons.Default.Settings,contentDescription="Réglages")}
                 }
             }
             Box(Modifier.weight(1f).fillMaxWidth()){
-                when(tab){
-                    Tab.TIMER->TimerScreen(model,s,frame,history,solves,focus)
-                    Tab.HISTORY->HistoryScreen(model,history,s)
-                    Tab.STATS->StatisticsScreen(history,solves,s,sessions)
-                    Tab.TRAINING->TrainingScreen(model,s,frame,focus)
-                    Tab.SETTINGS->SettingsScreen(model,s,sessions,active)
+                Crossfade(targetState=tab,animationSpec=tween(if(s.tabMotion)200 else 0),label="tabs") { screen ->
+                    when(screen){
+                        Tab.TIMER->TimerScreen(model,s,frame,history,categorySolves,focus,lastSaved?.takeIf{it.puzzleId==s.puzzleId&&it.sessionId==active?.id})
+                        Tab.HISTORY->HistoryScreen(model,history,s,categorySolves)
+                        Tab.STATS->StatisticsScreen(history,categorySolves,s,sessions)
+                        Tab.TRAINING->TrainingScreen(model,s,frame,focus)
+                        Tab.SETTINGS->SettingsScreen(model,s,sessions,active)
+                    }
                 }
                 val message=error?:notice.takeIf{it.isNotBlank()}
                 if(message!=null&&!focus)Surface(Modifier.align(Alignment.TopCenter).padding(8.dp).clickable{model.dismissMessage()},shape=RoundedCornerShape(12.dp),tonalElevation=5.dp){Text(message,Modifier.padding(10.dp),textAlign=TextAlign.Center,style=MaterialTheme.typography.bodySmall,color=if(error!=null)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)}
             }
         }}
+        if(focus&&s.vignette) Canvas(Modifier.matchParentSize()){drawRect(Brush.radialGradient(listOf(Color.Transparent,Color.Transparent,Color.Black.copy(alpha=.32f)),center=center,radius=max(size.width,size.height)*.68f))}
         if(record!=null) key(record){ RecordOverlay{model.dismissRecord()} }
+        if(s.touchIndicator&&tab==Tab.TIMER)touch?.let{point->TouchDot(point,Modifier.matchParentSize())}
     }
 }
+private fun Modifier.timerGesture(model:KhubeModel,vibration:Boolean,haptic:androidx.compose.ui.hapticfeedback.HapticFeedback,onTouch:(Offset?)->Unit)=pointerInput(model,vibration){
+    awaitEachGesture {
+        val down=awaitFirstDown(requireUnconsumed=true,pass=PointerEventPass.Main);down.consume();onTouch(down.position)
+        var released=false
+        try {model.press();while(true){val event=awaitPointerEvent(PointerEventPass.Main);val change=event.changes.firstOrNull{it.id==down.id}?:break
+            if(change.isConsumed)break
+            if(!change.pressed){change.consume();model.release();released=true;if(vibration)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove);break}
+            onTouch(change.position)
+        }}finally{onTouch(null);if(!released)model.cancelGesture()}
+    }
+}
+@Composable private fun TouchDot(point:Offset,modifier:Modifier=Modifier){Canvas(modifier){drawCircle(Color.Black.copy(alpha=.40f),14.dp.toPx(),point);drawCircle(Color.White.copy(alpha=.92f),10.dp.toPx(),point);drawCircle(Color.White.copy(alpha=.65f),16.dp.toPx(),point,style=Stroke(1.dp.toPx()))}}
 @Composable
-private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifier:Modifier=Modifier){
+private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifier:Modifier=Modifier,localGesture:Boolean=true){
+    var touch by remember{mutableStateOf<Offset?>(null)}
     val haptic=LocalHapticFeedback.current
-    val currentSettings by rememberUpdatedState(s)
-    var touching by remember { mutableStateOf(false) }
     val color=when(frame.phase){Phase.HOLDING->Color(0xFFFF5555);Phase.ARMED->Color(0xFF42C977);else->MaterialTheme.colorScheme.onBackground}
     val display=when{
         frame.remaining!=null -> when{frame.remaining<=-2000->"DNF";frame.remaining<=0->"+2";else->ceil(frame.remaining/1000.0).toInt().toString()}
@@ -147,55 +174,52 @@ private fun TimerTouch(model:KhubeModel,frame:KhubeModel.Frame,s:Settings,modifi
         frame.result!=null&&frame.phase==Phase.FINISHED->formatResult(frame.result,s.digits)
         else->formatTime(frame.elapsed,s.digits)
     }
-    BoxWithConstraints(modifier.fillMaxWidth().semantics{contentDescription="Chronomètre, ${status(frame)}, $display"}.pointerInput(model){
-        awaitEachGesture{
-            val down=awaitFirstDown(requireUnconsumed=false);down.consume();touching=true
-            try {
-                model.press()
-                val up=waitForUpOrCancellation()
-                if(up!=null){up.consume();model.release();if(currentSettings.vibration)haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)}else model.cancelGesture()
-            } finally { touching=false }
-        }
-    },contentAlignment=Alignment.Center){
+    BoxWithConstraints(modifier.fillMaxWidth().semantics{contentDescription="Chronomètre, ${status(frame)}, $display"}.then(if(localGesture)Modifier.timerGesture(model,s.vibration,haptic){touch=it} else Modifier),contentAlignment=Alignment.Center){
         val digitsWidth=max(if(s.digits==3) 9 else 8,display.length)
         val size=min(maxWidth.value/(digitsWidth*.57f),maxHeight.value*.50f).coerceIn(22f,88f)
         Text(display,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=FontFamily.SansSerif,fontFeatureSettings="tnum",fontWeight=FontWeight.Light,fontSize=size.sp,textAlign=TextAlign.Center),color=color,maxLines=1,softWrap=false)
         if(maxHeight.value>=size*1.55f+14f)Text(status(frame),Modifier.align(Alignment.Center).offset(y=(size*.73f).dp).fillMaxWidth(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=1)
-        if(s.touchIndicator && touching){
-            val contact=if(frame.phase==Phase.ARMED)Color(0xFF42C977) else MaterialTheme.colorScheme.primary
-            Box(Modifier.matchParentSize().border(2.dp,contact.copy(alpha=.85f),RoundedCornerShape(20.dp)).clearAndSetSemantics {})
-            if(maxHeight>=100.dp) Row(Modifier.align(Alignment.TopCenter).padding(top=7.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                Box(Modifier.size(7.dp).background(contact,RoundedCornerShape(50)))
-                Text("Contact",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onBackground)
-            }
-        }
+        if(s.touchIndicator&&localGesture)touch?.let{TouchDot(it,Modifier.matchParentSize())}
     }
 }
 @Composable
-private fun TimerScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,history:List<SolveRow>,all:List<SolveRow>,focus:Boolean){
+private fun TimerScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,history:List<SolveRow>,all:List<SolveRow>,focus:Boolean,lastSaved:SolveRow?){
     val scramble by model.scramble.collectAsStateWithLifecycle()
-    val cube=remember(scramble){Cube.solved().apply(parseAlg(scramble))}
+    val cube=remember(scramble,s.puzzleId){if(puzzle(s.puzzleId).order==3)runCatching{Cube.solved().apply(parseAlg(scramble))}.getOrNull() else null}
     val canChange=frame.phase in listOf(Phase.IDLE,Phase.FINISHED)&&!frame.pending
     var manual by rememberSaveable{mutableStateOf(false)};var input by rememberSaveable{mutableStateOf("")}
-    val results=history.map{it.result()}
+    val results=remember(history){history.map{it.result()}}
+    var confirmDelete by remember{mutableStateOf(false)}
+    var resultMenu by remember{mutableStateOf(false)}
+    var showMix by remember{mutableStateOf(false)}
+    val displayedFrame=if(lastSaved!=null&&canChange)frame.copy(phase=Phase.FINISHED,result=lastSaved.result())else frame
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=14.dp)){
         val compact=maxHeight<430.dp
         val tiny=maxHeight<320.dp
         val band=minOf(maxHeight*.32f,if(s.cube&&!compact)206.dp else 156.dp)
-        val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
         val actionHeight=if(tiny)34.dp else 48.dp
+        val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
         Box(Modifier.fillMaxSize()){
-            Box(Modifier.align(Alignment.TopCenter).height(band).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus)Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("MÉLANGE D’ENTRAÎNEMENT · 3×3",style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.Center);Text(scramble,fontSize=if(compact)12.sp else 15.sp,textAlign=TextAlign.Center,maxLines=if(tiny)2 else 4);if(!compact)Text("Mouvements aléatoires — non WCA",style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.Center);if(s.cube&&!compact)CubeNet(cube,Modifier.width(140.dp).height(minOf(90.dp,band*.42f)))}}
-            TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height(timerHeight))
+            Box(Modifier.align(Alignment.TopCenter).height(band).fillMaxWidth(),contentAlignment=Alignment.TopCenter){if(!focus)Column(Modifier.padding(top=4.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Text(scramble,fontWeight=FontWeight.Medium,fontSize=when{puzzle(s.puzzleId).order>=6->if(compact)10.sp else 12.sp;puzzle(s.puzzleId).order>=4->if(compact)11.sp else 14.sp;compact->13.sp;else->17.sp},textAlign=TextAlign.Center,maxLines=if(tiny)3 else 8);Text("Entraînement · non WCA",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center);if(s.cube&&!compact&&cube!=null)CubeNet(cube,Modifier.width(140.dp).height(minOf(90.dp,band*.42f)))}}
+            TimerTouch(model,displayedFrame,s,Modifier.align(Alignment.Center).height(timerHeight),localGesture=false)
             Column(Modifier.align(Alignment.BottomCenter).height(band).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus&&s.showStats)Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                     MetricRow(listOf("PB" to formatTime(bestSingle(all.map{it.result()}),s.digits),"ao5" to avgText(results,5,s.digits),"ao12" to avgText(results,12,s.digits)))
                     if(!compact&&band>=140.dp){Spacer(Modifier.height(6.dp));MetricRow(listOf("ao50" to avgText(results,50,s.digits),"ao100" to avgText(results,100,s.digits),"Essais" to results.size.toString()))}
                 }}
-                Box(Modifier.height(actionHeight).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){if(canChange){TextButton(onClick={model.newScramble()},contentPadding=PaddingValues(horizontal=8.dp)){Text("Mélange ↻")};TextButton(onClick={input="";manual=true},contentPadding=PaddingValues(horizontal=8.dp)){Text("Saisir")};history.lastOrNull()?.let{r->TextButton(onClick={model.setPenalty(r,if(r.penalty==Penalty.PLUS_TWO.name)Penalty.NONE else Penalty.PLUS_TWO)},contentPadding=PaddingValues(horizontal=4.dp)){Text("+2")};TextButton(onClick={model.setPenalty(r,if(r.penalty==Penalty.DNF.name)Penalty.NONE else Penalty.DNF)},contentPadding=PaddingValues(horizontal=4.dp)){Text("DNF")}}}else TextButton(onClick={model.cancel()},enabled=!frame.pending){Text("Annuler")}}}
+                Box(Modifier.height(actionHeight).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.Center,verticalAlignment=Alignment.CenterVertically){
+                    if(canChange&&lastSaved!=null){
+                        for(p in Penalty.entries){val label=when(p){Penalty.NONE->"OK";Penalty.PLUS_TWO->"+2";Penalty.DNF->"DNF"};FilterChip(lastSaved.penalty==p.name,{model.setPenalty(lastSaved,p)},{Text(label)},modifier=Modifier.padding(horizontal=3.dp))}
+                        IconButton(onClick={confirmDelete=true}){Icon(Icons.Default.Delete,contentDescription="Supprimer ce temps")}
+                        Box { TextButton(onClick={resultMenu=true},contentPadding=PaddingValues(0.dp),modifier=Modifier.width(38.dp)){Text("⋯",fontSize=22.sp)};DropdownMenu(resultMenu,{resultMenu=false}){DropdownMenuItem(text={Text("Mélange complet")},onClick={showMix=true;resultMenu=false});DropdownMenuItem(text={Text("Nouveau mélange")},onClick={model.newScramble();resultMenu=false});DropdownMenuItem(text={Text("Saisir un temps")},onClick={input="";manual=true;resultMenu=false})} }
+                    }else if(canChange){TextButton(onClick={model.newScramble()}){Text("Mélange ↻")};if(puzzle(s.puzzleId).order>=4)TextButton(onClick={showMix=true}){Text("Voir")};TextButton(onClick={input="";manual=true}){Text("Saisir")}}
+                    else TextButton(onClick={model.cancel()},enabled=!frame.pending){Text("Annuler")}
+                }}
             }
         }
     }
+    if(showMix)AlertDialog(onDismissRequest={showMix=false},title={Text("Mélange · ${puzzle(s.puzzleId).label}")},text={Text(scramble,Modifier.verticalScroll(rememberScrollState()),textAlign=TextAlign.Center)},confirmButton={TextButton(onClick={showMix=false}){Text("Fermer")}})
+    if(confirmDelete&&lastSaved!=null)AlertDialog(onDismissRequest={confirmDelete=false},title={Text("Supprimer ce temps ?")},text={Text(formatResult(lastSaved.result(),s.digits))},confirmButton={TextButton(onClick={model.remove(lastSaved);confirmDelete=false}){Text("Supprimer")}},dismissButton={TextButton(onClick={confirmDelete=false}){Text("Annuler")}})
     if(manual){val ms=input.replace(',','.').toDoubleOrNull()?.takeIf{it.isFinite()&&it>0&&it<=86400}?.let{(it*1000).roundToLong()};AlertDialog(onDismissRequest={manual=false},title={Text("Saisie manuelle")},text={OutlinedTextField(input,{input=it},label={Text("Temps en secondes")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)},confirmButton={TextButton(enabled=ms!=null,onClick={ms?.let(model::addManual);manual=false}){Text("Enregistrer")}},dismissButton={TextButton(onClick={manual=false}){Text("Annuler")}})}
 }
 @Composable internal fun Metric(name:String,value:String,modifier:Modifier=Modifier){Column(modifier,horizontalAlignment=Alignment.CenterHorizontally){Text(name,Modifier.fillMaxWidth(),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center,maxLines=1);Text(value,Modifier.fillMaxWidth(),style=TextStyle(fontFamily=FontFamily.SansSerif,fontFeatureSettings="tnum",fontSize=19.sp,fontWeight=FontWeight.Medium,textAlign=TextAlign.Center),maxLines=1)}}
@@ -204,14 +228,29 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
 @Composable private fun CubeNet(cube:Cube,modifier:Modifier=Modifier){
     Canvas(modifier.semantics{contentDescription="Cube 2D"}){val cell=min(size.width/12f,size.height/9f);val x=(size.width-12*cell)/2;val y=(size.height-9*cell)/2;val places=mapOf(Face.U to (3 to 0),Face.L to (0 to 3),Face.F to (3 to 3),Face.R to (6 to 3),Face.B to (9 to 3),Face.D to (3 to 6));for((f,p) in places){for(i in 0..8){val left=x+(p.first+i%3)*cell;val top=y+(p.second+i/3)*cell;drawRect(Color(0xFF151716),Offset(left,top),Size(cell,cell));val gap=cell*.07f;drawRoundRect(faceColors.getValue(cube.faceColor(f,i/3,i%3)),Offset(left+gap,top+gap),Size(cell-2*gap,cell-2*gap),cornerRadius=androidx.compose.ui.geometry.CornerRadius(cell*.12f))}}}
 }
-@Composable private fun HistoryScreen(model:KhubeModel,history:List<SolveRow>,s:Settings){
+@Composable private fun HistoryScreen(model:KhubeModel,history:List<SolveRow>,s:Settings,all:List<SolveRow>){
+    val pbIds=remember(all){personalBestIndices(all.map{it.result()}).map{all[it].id}.toSet()}
+    val bestId=remember(all){all.filter{it.result().effective.isFinite()}.minByOrNull{it.result().effective}?.id}
+    val indices=remember(history){history.mapIndexed{i,r->r.id to i+1}.toMap()}
     var selected by remember{mutableStateOf<SolveRow?>(null)};var remove by remember{mutableStateOf<SolveRow?>(null)};var comment by rememberSaveable{mutableStateOf("")};var sort by rememberSaveable{mutableStateOf(false)};var filter by rememberSaveable{mutableStateOf("Tous")};var search by rememberSaveable{mutableStateOf("")};val visible=remember(history,sort,filter,search){history.filter{r->(filter=="Tous"||r.penalty==(if(filter=="Valides")Penalty.NONE.name else if(filter=="+2")Penalty.PLUS_TWO.name else Penalty.DNF.name))&&(search.isBlank()||r.scramble.contains(search,true)||r.comment.contains(search,true)||formatResult(r.result(),s.digits).contains(search))}.let{if(sort)it.sortedBy{r->r.result().effective}else it.asReversed()}}
     Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){
         Row(verticalAlignment=Alignment.CenterVertically){Text("${history.size} résolutions",style=MaterialTheme.typography.titleMedium);Spacer(Modifier.weight(1f));TextButton(onClick={sort=!sort}){Text(if(sort)"Meilleurs" else "Récents")}}
         OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),label={Text("Rechercher un temps, mélange ou commentaire")},singleLine=true)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){listOf("Tous","Valides","+2","DNF").forEach{f->FilterChip(filter==f,{filter=f},{Text(f,fontSize=11.sp)},modifier=Modifier.weight(1f))}}
         if(visible.isEmpty())Box(Modifier.fillMaxWidth().padding(24.dp),contentAlignment=Alignment.Center){Text(if(history.isEmpty())"Aucune résolution enregistrée." else "Aucun résultat.",textAlign=TextAlign.Center)}
-        LazyColumn(Modifier.weight(1f)){items(visible,key={it.id}){r->Row(Modifier.fillMaxWidth().clickable{selected=r;comment=r.comment}.padding(vertical=13.dp),verticalAlignment=Alignment.CenterVertically){Text(formatResult(r.result(),s.digits),fontFamily=FontFamily.SansSerif,fontWeight=FontWeight.Medium,fontSize=21.sp,modifier=Modifier.width(100.dp),textAlign=TextAlign.Center);Column(Modifier.weight(1f)){Text(r.scramble,maxLines=2,fontSize=12.sp);if(r.comment.isNotBlank())Text(r.comment,maxLines=1,style=MaterialTheme.typography.labelSmall)};Text("›",Modifier.padding(start=8.dp))};HorizontalDivider()}}
+        LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+            items(visible,key={it.id}){r->
+                val pb=r.id in pbIds||r.id==bestId
+                Surface(onClick={selected=r;comment=r.comment},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surface.copy(alpha=.95f),border=androidx.compose.foundation.BorderStroke(1.dp,if(pb)MaterialTheme.colorScheme.primary.copy(alpha=.65f) else MaterialTheme.colorScheme.outline.copy(alpha=.24f))){
+                    Column(Modifier.padding(horizontal=14.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("#${indices[r.id]}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.weight(1f));Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(r.date)),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+                        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(formatResult(r.result(),s.digits),style=TextStyle(fontSize=30.sp,fontWeight=FontWeight.Medium,fontFeatureSettings="tnum"),color=if(pb)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface);Spacer(Modifier.weight(1f));if(pb)Surface(shape=RoundedCornerShape(8.dp),color=MaterialTheme.colorScheme.primaryContainer){Text(if(r.id==bestId)"★ PB" else "PB historique",Modifier.padding(horizontal=9.dp,vertical=4.dp),style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onPrimaryContainer)};Text("›",Modifier.padding(start=10.dp),fontSize=22.sp)}
+                        Text(r.scramble,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        if(r.comment.isNotBlank())Text(r.comment,maxLines=2,style=MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        }
     }
     selected?.let{r->AlertDialog(onDismissRequest={selected=null},title={Text(formatResult(r.result(),s.digits))},text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)){Text(r.scramble,fontFamily=FontFamily.Monospace);Text(java.text.DateFormat.getDateTimeInstance().format(java.util.Date(r.date)));if(r.splits.isNotEmpty())Text("Étapes : "+r.result().splits.joinToString(" · "){formatTime(it,s.digits)});OutlinedTextField(comment,{comment=it},label={Text("Commentaire")});Row{Penalty.entries.forEach{p->TextButton(onClick={model.setPenalty(r,p);selected=null}){Text(when(p){Penalty.NONE->"OK";Penalty.PLUS_TWO->"+2";Penalty.DNF->"DNF"})}}};TextButton(onClick={selected=null;remove=r}){Text("Supprimer",color=MaterialTheme.colorScheme.error)}}},confirmButton={TextButton(onClick={model.comment(r,comment);selected=null}){Text("Enregistrer")}},dismissButton={TextButton(onClick={selected=null}){Text("Fermer")}})}
     remove?.let{r->AlertDialog(onDismissRequest={remove=null},title={Text("Supprimer cette résolution ?")},confirmButton={TextButton(onClick={model.remove(r);remove=null}){Text("Supprimer")}},dismissButton={TextButton(onClick={remove=null}){Text("Annuler")}})}
@@ -254,18 +293,20 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
         Toggle("Inspection 15 s",s.inspection){model.updateSettings(s.copy(inspection=it))};if(s.inspection){Text("Durée : ${s.inspectionMs/1000} s",style=MaterialTheme.typography.bodySmall);Slider(s.inspectionMs/1000f,{model.updateSettings(s.copy(inspectionMs=it.roundToInt()*1000L))},valueRange=5f..30f,steps=24);Toggle("Vibrations à 8 et 12 s",s.vibration){model.updateSettings(s.copy(vibration=it))}}
         Text("Maintien : ${s.holdMs} ms",style=MaterialTheme.typography.bodySmall);Slider(s.holdMs.toFloat(),{model.updateSettings(s.copy(holdMs=(it/50).roundToInt()*50L))},valueRange=0f..1000f,steps=19)
         Text("Étapes manuelles : ${s.splits}",style=MaterialTheme.typography.bodySmall);Slider(s.splits.toFloat(),{model.updateSettings(s.copy(splits=it.roundToInt()))},valueRange=1f..8f,steps=6)
-        Toggle("Afficher les millièmes",s.digits==3){model.updateSettings(s.copy(digits=if(it)3 else 2))};Toggle("Masquer le temps en cours",s.hideTime){model.updateSettings(s.copy(hideTime=it))};Toggle("Mode focus",s.focus){model.updateSettings(s.copy(focus=it))};Toggle("Indicateur de contact",s.touchIndicator){model.updateSettings(s.copy(touchIndicator=it))};Toggle("Garder l’écran allumé",s.keepAwake){model.updateSettings(s.copy(keepAwake=it))};Toggle("Cube mélangé 2D",s.cube){model.updateSettings(s.copy(cube=it))};Toggle("Statistiques rapides",s.showStats){model.updateSettings(s.copy(showStats=it))}
+        Toggle("Afficher les millièmes",s.digits==3){model.updateSettings(s.copy(digits=if(it)3 else 2))};Toggle("Masquer le temps en cours",s.hideTime){model.updateSettings(s.copy(hideTime=it))};Toggle("Mode focus",s.focus){model.updateSettings(s.copy(focus=it))};Toggle("Vignette du mode focus",s.vignette){model.updateSettings(s.copy(vignette=it))};Toggle("Afficher les touches",s.touchIndicator){model.updateSettings(s.copy(touchIndicator=it))};Toggle("Garder l’écran allumé",s.keepAwake){model.updateSettings(s.copy(keepAwake=it))};Toggle("Cube mélangé 2D",s.cube){model.updateSettings(s.copy(cube=it))};Toggle("Statistiques rapides",s.showStats){model.updateSettings(s.copy(showStats=it))}
         HorizontalDivider();Text("Apparence",style=MaterialTheme.typography.titleLarge)
         Toggle("Thème sombre",s.dark){model.updateSettings(s.copy(dark=it))}
+        Toggle("Transitions entre onglets",s.tabMotion){model.updateSettings(s.copy(tabMotion=it))}
         Text("Palette de couleurs",style=MaterialTheme.typography.titleMedium)
         ChoiceSwatches(accents.map{Swatch(it.name,it.rgb,s.accent==it.rgb){model.updateSettings(s.copy(accent=it.rgb))}})
         OutlinedTextField(rgb,{rgb=it.take(6)},label={Text("Accent hexadécimal (RRGGBB)")},singleLine=true,modifier=Modifier.fillMaxWidth())
         TextButton(enabled=rgb.matches(Regex("[0-9a-fA-F]{6}")),onClick={model.updateSettings(s.copy(accent=0xff000000L or rgb.toLong(16)))}){Text("Appliquer")}
         Text("Fond uni",style=MaterialTheme.typography.titleMedium)
         ChoiceSwatches(backgrounds.map{Swatch(it.name,it.color(s.dark),s.backgroundId==it.id){model.updateSettings(s.copy(backgroundId=it.id))}})
+        WallpaperControls(model,s)
         Text("Le fond et la palette sont indépendants. Les couleurs d’accent s’adaptent au contraste du thème.",style=MaterialTheme.typography.bodySmall)
         TextButton(onClick={model.updateSettings(s.copy(accent=DEFAULT_ACCENT,backgroundId=DEFAULT_BACKGROUND))}){Text("Restaurer les couleurs par défaut")}
-        HorizontalDivider();Text("Khûbe 0.5.0-alpha02",style=MaterialTheme.typography.titleMedium);Text("Android 8+. Historique et statistiques avancées. Bluetooth, 3D et mélanges à état aléatoire : à venir.",style=MaterialTheme.typography.bodySmall)
+        HorizontalDivider();Text("Khûbe 0.5.0-alpha03",style=MaterialTheme.typography.titleMedium);Text("Android 8+. Historique et statistiques avancées. Bluetooth, 3D et mélanges à état aléatoire : à venir.",style=MaterialTheme.typography.bodySmall)
     }
     rename?.let{r->AlertDialog(onDismissRequest={rename=null},title={Text("Renommer")},text={OutlinedTextField(editName,{editName=it.take(60)},singleLine=true)},confirmButton={TextButton(onClick={model.renameSession(r,editName);rename=null},enabled=editName.isNotBlank()){Text("Enregistrer")}},dismissButton={TextButton(onClick={rename=null}){Text("Annuler")}})}
     delete?.let{r->AlertDialog(onDismissRequest={delete=null},title={Text("Supprimer ${r.name} et ses résolutions ?")},confirmButton={TextButton(onClick={model.removeSession(r);delete=null}){Text("Supprimer")}},dismissButton={TextButton(onClick={delete=null}){Text("Annuler")}})}
@@ -283,6 +324,30 @@ private data class Swatch(val label:String,val color:Long,val selected:Boolean,v
                 }
                 if(pair.size==1)Spacer(Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable private fun PuzzleSelector(model:KhubeModel,s:Settings,enabled:Boolean,session:String){
+    var menu by remember{mutableStateOf(false)}
+    Box(contentAlignment=Alignment.Center){
+        TextButton(onClick={menu=true},enabled=enabled,contentPadding=PaddingValues(horizontal=4.dp,vertical=0.dp)){
+            Column(horizontalAlignment=Alignment.CenterHorizontally){Text((when(s.puzzleId){"333oh"->"3×3 OH";"333bf"->"3×3 BLD";else->puzzle(s.puzzleId).label})+" ▾",fontWeight=FontWeight.Medium,maxLines=1);Text(session,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,style=MaterialTheme.typography.labelSmall)}
+        }
+        DropdownMenu(expanded=menu,onDismissRequest={menu=false}){puzzles.forEach{p->DropdownMenuItem(text={Text(p.label)},onClick={model.updateSettings(s.copy(puzzleId=p.id));menu=false})}}
+    }
+}
+@Composable private fun TabIcon(tab:Tab){
+    val ink=LocalContentColor.current
+    Canvas(Modifier.size(24.dp)){
+        val u=size.width/24f
+        fun line(x:Float,y:Float,a:Float,b:Float)=drawLine(ink,Offset(x*u,y*u),Offset(a*u,b*u),strokeWidth=1.8f*u,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+        when(tab){
+            Tab.TIMER->{drawCircle(ink,8*u,Offset(12*u,13*u),style=Stroke(1.8f*u));line(12f,13f,12f,8f);line(9f,2f,15f,2f);line(12f,2f,12f,5f)}
+            Tab.HISTORY->{for(y in listOf(6f,12f,18f)){drawCircle(ink,1.2f*u,Offset(4*u,y*u));line(8f,y,20f,y)}}
+            Tab.STATS->{line(3f,3f,3f,21f);line(3f,21f,21f,21f);line(6f,16f,10f,11f);line(10f,11f,14f,14f);line(14f,14f,21f,5f)}
+            Tab.TRAINING->{for(x in 0..2)for(y in 0..2)drawRoundRect(ink,Offset((3+x*6)*u,(3+y*6)*u),Size(4.5f*u,4.5f*u),androidx.compose.ui.geometry.CornerRadius(u))}
+            else->Unit
         }
     }
 }
