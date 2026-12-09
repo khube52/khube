@@ -8,7 +8,11 @@ for name,size in [('icon-192.png',192),('icon-512.png',512),('icon-maskable.png'
     with Image.open(ROOT/name) as image:
         assert image.size==(size,size)
         rgb=image.convert('RGB')
-        assert rgb.getpixel((0,0))==(103,103,103),name
+        rgba=image.convert('RGBA')
+        if 'maskable' in name:
+            assert rgba.getpixel((0,0))==(32,39,35,255),name
+        else:
+            assert rgba.getpixel((0,0))[3]==0,name
         assert rgb.getpixel((size//2,size//2))==(255,7,11),name
         rgb.load()
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -138,6 +142,21 @@ try:
         expect(desktop.locator('#last-solve-summary tbody tr')).to_have_count(8)
         expect(desktop.locator('#last-solve-widget .rail-head > span')).to_have_text('Dernière résolution')
         expect(desktop.locator('#last-solve-summary .split-track')).to_have_count(8)
+        expect(desktop.locator('#last-solve-summary .split-note')).to_have_count(0)
+        f2l=desktop.locator('#last-solve-summary .split-f2l-toggle')
+        h1=desktop.locator('#last-solve-widget').bounding_box()['height']
+        f2l.click()
+        expect(f2l).to_have_attribute('aria-expanded','false')
+        expect(desktop.locator('#last-solve-summary .split-pair:visible')).to_have_count(0)
+        assert desktop.locator('#last-solve-widget').bounding_box()['height']<h1-20
+        desktop.reload()
+        expect(f2l).to_have_attribute('aria-expanded','false')
+        f2l.focus()
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#last-solve-summary .split-pair:visible')).to_have_count(4)
+        expect(desktop.locator('#timer-status')).to_have_text('Prêt à résoudre')
+        assert desktop.evaluate("document.documentElement.clientWidth===innerWidth && document.querySelector('.shell').getBoundingClientRect().left===0")
+        assert desktop.locator('#metrics-widget').evaluate("e=>e.getBoundingClientRect().bottom-e.querySelector('#last-line').getBoundingClientRect().bottom<12")
         expect(desktop.locator('#metric-mean')).to_be_visible()
         expect(desktop.locator('#metric-sd')).to_be_visible()
         expect(desktop.locator('#metrics-widget #free-tps')).to_have_count(0)
@@ -151,6 +170,13 @@ try:
         desktop.locator('#restore-windows').click()
         expect(desktop.locator('#last-solve-widget')).to_be_visible()
         expect(desktop.locator('#restore-windows')).to_be_hidden()
+        desktop.evaluate("localStorage.setItem('khube.panelPositions.v1', JSON.stringify({metrics:{x:1000,y:100}}));localStorage.setItem('khube.panelSizes.v1',JSON.stringify({metrics:{width:270,height:500,scale:1}}))")
+        desktop.reload()
+        expect(desktop.locator('#metrics-widget')).to_have_class(__import__('re').compile('sized-widget'))
+        assert desktop.locator('#metrics-widget').evaluate("e=>e.getBoundingClientRect().bottom-e.querySelector('#last-line').getBoundingClientRect().bottom<12")
+        desktop.locator('[data-nav=settings]').click()
+        desktop.locator('#reset-panel-positions').click()
+        desktop.locator('[data-nav=timer]').click()
         assert desktop.evaluate("getComputedStyle(document.querySelector('#last-solve-widget')).backgroundColor===getComputedStyle(document.querySelector('#metrics-widget')).backgroundColor")
         assert desktop.evaluate("getComputedStyle(document.querySelector('#last-solve-drag')).fontSize===getComputedStyle(document.querySelector('#metrics-drag')).fontSize")
         assert desktop.evaluate("parseFloat(getComputedStyle(document.querySelector('.split-pair th')).paddingLeft)>parseFloat(getComputedStyle(document.querySelector('[data-split=f2l] th')).paddingLeft)")

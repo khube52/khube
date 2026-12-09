@@ -21,7 +21,7 @@ with sync_playwright() as p:
     def positions():
         return page.evaluate("""()=>{const r=document.querySelector('header').getBoundingClientRect(),s=document.querySelector('.head-session').getBoundingClientRect();return [r.x,r.width,s.x+s.width/2,document.documentElement.clientWidth]}""")
     for w,h in [(1366,650),(1440,900),(1024,600)]:
-        page.set_viewport_size({'width':w,'height':h});nav('timer');base=positions()
+        page.set_viewport_size({'width':w,'height':h});nav('timer');base=positions();assert base[3]==w,(w,base)
         for name in ['training','history','stats','cube','settings','achievements','timer']:
             nav(name);now=positions();print(w,h,name,base,now,flush=True);assert max(abs(a-b) for a,b in zip(base,now))<1.1,(name,base,now)
         nav('training');page.locator('[data-case="pll-T"]').click();now=positions();assert max(abs(a-b) for a,b in zip(base,now))<1.1,(base,now)
