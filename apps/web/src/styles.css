@@ -946,3 +946,44 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
  #mobile-penalties button[aria-pressed=true]:not([data-mobile-penalty=none]){background:var(--accent-soft);color:var(--accent)}
  .shell.practice-focus #mobile-penalties{display:none!important}
 }
+
+
+/* Tracube: buttonless manual timer and balanced mobile layout. */
+.inspection-setting{display:flex;align-items:center;gap:8px;cursor:pointer}
+#page-timer[data-inspecting=true] #clock{color:var(--accent)}
+.case-probability{display:block;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+@media(max-width:720px){
+ .shell header{grid-template-rows:44px;height:calc(44px + env(safe-area-inset-top,0px));min-height:calc(44px + env(safe-area-inset-top,0px))}
+ .shell header .head-session{display:none!important}
+ .shell[data-page=timer]{height:100dvh;min-height:0;box-sizing:border-box}
+ .shell[data-page=timer] main{height:100%;display:flex;flex-direction:column;min-height:0}
+ .shell[data-page=timer] main>header{flex:none}
+ .shell[data-page=timer] #page-timer{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:100%;padding:0 12px 6px;box-sizing:border-box}
+ #page-timer .scramble-block{flex:none;width:100%}
+ #page-timer .timer-layout{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:3px}
+ #page-timer .timer-center{min-height:0}
+ #page-timer[data-mode=manual] .timer-center{display:grid;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+ #page-timer[data-mode=manual] .clock-block{grid-row:2;align-self:center;min-width:0}
+ #page-timer[data-mode=manual] .stage{grid-row:3;min-height:0;height:100%;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center}
+ #page-timer[data-mode=manual] .timer-center .cube-viewport{--size:clamp(26px,calc(min(13dvh,25vw)*var(--cube-scale)),max(26px,calc((100cqh - 26px)/1.75)));height:calc(var(--size)*1.75 + 4px);width:100%;flex:none;min-height:0}
+ #page-timer[data-mode=manual] .timer-center .clock{font-size:clamp(42px,calc(min(13dvh,23vw)*var(--timer-scale)),min(28vw,15dvh))}
+ #page-timer[data-mode=manual] .timer-status{color:var(--muted)}
+ #page-timer #timer-hint{display:none!important}
+ #page-timer .timer-rail{align-self:end;margin:0;padding:0;min-height:0}
+ #page-timer #metrics-widget{background:transparent;padding:3px 4px;border:0;min-height:0}
+ #page-timer #metrics-widget .rail-head{min-height:24px;justify-content:flex-end}
+ #page-timer #metrics-widget .rail-head>span{display:none}
+ #page-timer #metrics-widget .rail-metrics{gap:4px}
+ #page-timer #metrics-widget #last-line{margin:0;font-size:10px}
+ #page-timer[data-mode=manual] .timer-actions #virtual-mode{border:0;background:transparent;color:var(--muted);font-size:11px;padding:3px 8px;min-height:28px}
+ #mobile-penalties:not([hidden]){gap:10px;margin:2px 0}
+ #mobile-penalties button{border:0;background:transparent;min-height:32px;min-width:34px;padding:2px 7px;color:var(--muted);font-size:13px;font-weight:600}
+ #mobile-penalties button[aria-pressed=true]:not([data-mobile-penalty=none]){background:transparent;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+ #page-timer[data-mode=virtual] .timer-center,#page-timer[data-mode=gan] .timer-center{display:flex;flex-direction:column;justify-content:center}
+ #page-timer:not([data-mode=manual]) .clock-block{order:-1}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual]{display:flex;min-height:0}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-layout{display:flex;align-items:center;justify-content:center}
+ .shell.practice-focus[data-page=timer] #page-timer[data-mode=manual] .timer-center{display:block;width:100%}
+ #page-timer #chrono-cfop{flex:none}
+}
+@media(pointer:coarse){#page-timer #timer-hint{display:none!important}}

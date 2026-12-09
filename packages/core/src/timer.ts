@@ -26,3 +26,15 @@ export function singleImprovement(history:readonly Pick<Solve,'timeMs'|'penalty'
  let previous=Infinity;for(const solve of history)previous=Math.min(previous,effective(solve));
  const next=effective(candidate);return Number.isFinite(previous)&&Number.isFinite(next)&&next<previous?previous-next:null;
 }
+
+/** WCA-style inspection, measured with the same monotonic clock as the timer. */
+export class Inspection {
+ private started:number|null=null;
+ get active(){return this.started!==null;}
+ begin(now:number){this.started=now;}
+ clear(){this.started=null;}
+ elapsed(now:number){return this.started===null?0:Math.max(0,now-this.started);}
+ penalty(now:number):Penalty{if(!this.active)return 'none';const ms=this.elapsed(now);return ms>=17000?'DNF':ms>=15000?'+2':'none';}
+ display(now:number){const p=this.penalty(now);return p==='none'?String(Math.max(0,Math.ceil((15000-this.elapsed(now))/1000))):p;}
+ consume(now:number){const p=this.penalty(now);this.clear();return p;}
+}
