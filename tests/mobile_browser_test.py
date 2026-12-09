@@ -190,7 +190,11 @@ try:
         desktop.locator('#training-progress input[value=new]').check()
         expect(desktop.locator('#training-manual')).to_have_count(0)
         expect(desktop.locator('#training-cancel')).to_have_count(0)
-        assert desktop.locator('#training-case-head').evaluate('e=>Math.abs(e.getBoundingClientRect().left-12)<1')
+        # A stable scrollbar gutter can shift the viewport origin. The case is
+        # detached from the animated center, anchored to the content edge.
+        assert desktop.locator('#training-case-head').evaluate("e=>e.parentElement.id==='page-training'&&Math.abs(e.getBoundingClientRect().left-document.querySelector('.shell').getBoundingClientRect().left-12)<1")
+        positions=desktop.evaluate("""async()=>{const e=document.getElementById('training-case-head'),a=[];const until=performance.now()+220;while(performance.now()<until){a.push(e.getBoundingClientRect().left);await new Promise(requestAnimationFrame);}return a;}""")
+        assert max(positions)-min(positions)<1,positions
         desktop.locator('#training-clock').click()
         desktop.keyboard.press('Space')
         expect(desktop.locator('#training-status')).to_have_text('Exécution en cours')
