@@ -16,7 +16,7 @@ import java.io.InputStream;
 
 /** Local appearance preferences, independent of solve data. */
 public final class KhubeAppearance {
-    public static final int WALLPAPER_REQUEST=3801;
+    public static final int WALLPAPER_REQUEST=3801, ADVANCED_REQUEST=3802;
     private static final String[] FONT_NAMES={"Système","Fine","Monospace","Classique","Arrondie"};
     private static final String[] FONTS={"","sans-serif-light","monospace","serif","sans-serif-medium"};
     private static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("khube_appearance",Context.MODE_PRIVATE);}
@@ -28,6 +28,12 @@ public final class KhubeAppearance {
         Context c=fragment.requireContext();android.content.SharedPreferences p=prefs(c);
         LinearLayout panel=new LinearLayout(c);panel.setOrientation(LinearLayout.VERTICAL);panel.setPadding(dp(c,22),dp(c,8),dp(c,22),dp(c,10));
         ScrollView scroll=new ScrollView(c);scroll.addView(panel);
+        panel.addView(label(c,"Thème"));
+        com.aricneto.twistytimer.items.Theme[] themes=ThemeUtils.getAllThemes();
+        String current=com.aricneto.twistytimer.utils.Prefs.getString(R.string.pk_theme,"khube_sage");
+        String[] names=new String[themes.length];int themeIndex=0;
+        for(int i=0;i<themes.length;i++){names[i]=themes[i].getName();if(themes[i].getPrefName().equals(current))themeIndex=i;}
+        Spinner theme=spinner(c,names,themeIndex);panel.addView(theme);
         panel.addView(label(c,"Fond d’écran"));
         Button choose=button(c,"Choisir une image ou un GIF");panel.addView(choose);
         Button clear=button(c,"Retirer le fond personnalisé");panel.addView(clear);
@@ -39,12 +45,14 @@ public final class KhubeAppearance {
         Spinner ui=spinner(c,FONT_NAMES,p.getInt("ui_font",0));panel.addView(ui);
         CheckBox touch=new CheckBox(c);touch.setText("Indicateur tactile");touch.setChecked(p.getBoolean("touch",true));panel.addView(touch);
         CheckBox celebration=new CheckBox(c);celebration.setText("Célébrer les records personnels");celebration.setChecked(p.getBoolean("pb",true));panel.addView(celebration);
-        Button advanced=button(c,"Réglages techniques et thèmes");panel.addView(advanced);
-        Runnable save=()->p.edit().putInt("opacity",opacity.getProgress()).putInt("clock_font",clock.getSelectedItemPosition()).putInt("ui_font",ui.getSelectedItemPosition()).putBoolean("touch",touch.isChecked()).putBoolean("pb",celebration.isChecked()).apply();
+        Button advanced=button(c,"Réglages du chronométrage");panel.addView(advanced);
+        Button tools=button(c,"Outils, sauvegardes et données");panel.addView(tools);
+        Runnable save=()->{com.aricneto.twistytimer.utils.Prefs.edit().putString(R.string.pk_theme,themes[theme.getSelectedItemPosition()].getPrefName()).apply();p.edit().putInt("opacity",opacity.getProgress()).putInt("clock_font",clock.getSelectedItemPosition()).putInt("ui_font",ui.getSelectedItemPosition()).putBoolean("touch",touch.isChecked()).putBoolean("pb",celebration.isChecked()).apply();};
         AlertDialog dialog=new AlertDialog.Builder(c).setTitle("Personnalisation").setView(scroll).setPositiveButton("Appliquer",(d,w)->{save.run();((MainActivity)fragment.requireActivity()).onRecreateRequired();}).setNegativeButton(android.R.string.cancel,null).create();
         choose.setOnClickListener(v->{save.run();dialog.dismiss();Intent i=new Intent(Build.VERSION.SDK_INT>=19?Intent.ACTION_OPEN_DOCUMENT:Intent.ACTION_GET_CONTENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);if(Build.VERSION.SDK_INT>=19)i.addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);try{fragment.startActivityForResult(i,WALLPAPER_REQUEST);}catch(ActivityNotFoundException e){Toast.makeText(c,"Sélecteur indisponible",Toast.LENGTH_SHORT).show();}});
         clear.setOnClickListener(v->{save.run();p.edit().remove("wallpaper").apply();dialog.dismiss();((MainActivity)fragment.requireActivity()).onRecreateRequired();});
-        advanced.setOnClickListener(v->{save.run();dialog.dismiss();((MainActivity)fragment.requireActivity()).openDrawer();});
+        advanced.setOnClickListener(v->{save.run();dialog.dismiss();fragment.startActivityForResult(new Intent(c,com.aricneto.twistytimer.activity.SettingsActivity.class),ADVANCED_REQUEST);});
+        tools.setOnClickListener(v->{dialog.dismiss();((MainActivity)fragment.requireActivity()).openDrawer();});
         dialog.show();
     }
     public static void accept(TimerFragmentMain f,int result,Intent data){
