@@ -73,7 +73,7 @@ with sync_playwright() as p:
     page.locator('#rail-toggle').click();page.wait_for_timeout(60);page.locator('#rail-toggle').click();page.wait_for_timeout(260);expect(page.locator('#rail-toggle')).to_have_attribute('aria-expanded','true')
     # 6 real manual resolves -> last five are stored, recent list only 5 entries
     for _ in range(6):
-        page.locator('#start-stop').click();page.wait_for_timeout(85);page.locator('#start-stop').click();expect(page.locator('#timer-status')).to_have_text('Résolution terminée');page.locator('#start-stop').click();expect(page.locator('#timer-status')).to_have_text('Prêt à résoudre')
+        page.keyboard.press('Space');page.wait_for_timeout(85);page.keyboard.press('Space');expect(page.locator('#timer-status')).to_have_text('Résolution terminée');page.keyboard.press('Space');expect(page.locator('#timer-status')).to_have_text('Prêt à résoudre')
     expect(page.locator('#recent-times li')).to_have_count(5);assert all(x!='—' for x in page.locator('#recent-times li').all_text_contents());expect(page.locator('#last-line')).to_contain_text('6 résolutions')
     page.locator('[data-nav=history]').click();expect(page.locator('#history-body tr')).to_have_count(6);page.locator('[data-penalty]').first.click();page.locator('[data-nav=timer]').click();expect(page.locator('#recent-times li').last).to_contain_text('+2');page.locator('[data-nav=history]').click();page.locator('[data-penalty]').first.click();page.locator('[data-nav=timer]').click();expect(page.locator('#recent-times li').last).to_have_text('DNF')
     page.locator('#virtual-mode').click();expect(page.locator('#move-panel')).to_be_visible();

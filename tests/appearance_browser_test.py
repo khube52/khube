@@ -34,7 +34,7 @@ with sync_playwright() as p:
         page.locator(button).click();page.wait_for_timeout(45);page.locator(button).click();page.wait_for_timeout(250);expect(page.locator(button)).to_have_attribute('aria-expanded','true');assert page.locator(panel).evaluate('e=>!e.inert&&e.getBoundingClientRect().height>20')
     for panel,text in [('#metrics-widget','#metric-ao5'),('#recent-widget','#recent-times li')]:
         if panel=='#recent-widget':
-            page.locator('#start-stop').click();page.wait_for_timeout(100);page.locator('#start-stop').click()
+            page.keyboard.press('Space');page.wait_for_timeout(100);page.keyboard.press('Space')
         before=page.locator(text).first.evaluate('e=>parseFloat(getComputedStyle(e).fontSize)')
         grip=page.locator(panel+' .widget-resize:not(.widget-resize-x):not(.widget-resize-y)');grip.focus()
         for _ in range(5):page.keyboard.press('ArrowRight');page.keyboard.press('ArrowDown')

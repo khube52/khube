@@ -1,4 +1,4 @@
-# khûbe — 0.3.9 alpha · Phase 3
+# Tracube — 0.3.9 alpha · Phase 3
 
 Application locale d’entraînement au cube 3×3, sous licence MIT. Cette archive contient l’application autonome compilée, le Chrono connecté, le catalogue CFOP, la relecture et l’analyse CFOP. La validation matérielle des nouveaux correctifs reste à effectuer.
 
@@ -151,7 +151,7 @@ Une notification d’état en avance est conservée pendant 220 ms pour laisser 
 Tests : `npm test` (72 tests), `npm run test:gan` (Chromium, GATT simulé). Vérification physique encore nécessaire.
 
 ## v0.3.0 — phase 3 : entraînement CFOP
-La phase 2 a reçu le feu vert du testeur. Nouvelle page Entraînement avec 41 cas F2L K01–K41 (numérotation Khûbe), 57 OLL, 21 PLL, 10 exercices 2-look OLL et 6 exercices 2-look PLL. Les diagrammes sont générés localement. Les algorithmes de référence sont vérifiés sur le modèle de cube ; certaines fiches proposent plusieurs possibilités. L'algorithme personnalisé doit réussir le même critère avant d'être ajouté.
+La phase 2 a reçu le feu vert du testeur. Nouvelle page Entraînement avec 41 cas F2L K01–K41 (numérotation Tracube), 57 OLL, 21 PLL, 10 exercices 2-look OLL et 6 exercices 2-look PLL. Les diagrammes sont générés localement. Les algorithmes de référence sont vérifiés sur le modèle de cube ; certaines fiches proposent plusieurs possibilités. L'algorithme personnalisé doit réussir le même critère avant d'être ajouté.
 
 1. Exporter une sauvegarde JSON, arrêter l'ancien serveur, décompresser dans un dossier distinct et lancer `scripts/start-windows.bat` ou `node scripts/serve.mjs`. Actualiser Chrome à l'adresse habituelle `http://localhost:5173` et vérifier la version 0.3.0. Les anciennes sauvegardes version 1 sont migrées sans supprimer les solves.
 2. Entraînement → choisir une famille → cliquer sur un diagramme. Dans le panneau de droite, sélectionner un algorithme, choisir un statut, éventuellement ajouter un algorithme personnel. Le mode connecté réutilise la connexion GAN active ou ouvre le sélecteur Bluetooth. Renseigner la MAC dans Cube si nécessaire.
@@ -179,7 +179,7 @@ L'écran d'exercice privilégie la mise en position, le cube, le chrono et les a
 Tests : `npm test` (86 tests) ; `npm run test:training` (135 vignettes, libellés, sections repliables, 10 PLL GAN simulés, OLL virtuel et F2L manuel, 4 dimensions, stockage simulé) ; `npm run test:gan` et `npm run test:compact`. Le protocole Bluetooth, les objectifs de validation et le stockage ne sont pas modifiés. Le rendu et le fonctionnement du GAN physique restent à confirmer par le testeur avant la fin de la phase 3.
 
 ### v0.3.3 — Récupération multi-mouvements GAN Gen4
-Quand un compteur manque, Khûbe attend brièvement le paquet direct, puis demande l'historique interne au GAN (commande D1 via FFF5, chiffrée avec la MAC locale). Les réponses D1 sont remises dans l'ordre et les doublons ignorés. Jusqu'à 32 mouvements par fenêtre de requête, sans traverser 255/0 ; au plus quatre requêtes par discontinuité, et repli après 1,5 s si nécessaire. Si FFF5 n'est pas disponible, la récupération par état complet reste active. Les horodatages absents ne sont pas inventés : les mouvements intérieurs récupérés sont marqués comme estimés dans la relecture, et une tentative sans horodatage réel de début ou de fin n'est pas enregistrée. Les états complets restent l'autorité finale. Le journal indique les requêtes, les réponses et les mouvements récupérés. Aucune modification du catalogue ni des sauvegardes. Tests : `npm test`, `npm run test:gan`, `npm run test:history`, `npm run test:training`. La prise en charge effective des commandes D1 par le firmware du GAN i4 doit être vérifiée physiquement.
+Quand un compteur manque, Tracube attend brièvement le paquet direct, puis demande l'historique interne au GAN (commande D1 via FFF5, chiffrée avec la MAC locale). Les réponses D1 sont remises dans l'ordre et les doublons ignorés. Jusqu'à 32 mouvements par fenêtre de requête, sans traverser 255/0 ; au plus quatre requêtes par discontinuité, et repli après 1,5 s si nécessaire. Si FFF5 n'est pas disponible, la récupération par état complet reste active. Les horodatages absents ne sont pas inventés : les mouvements intérieurs récupérés sont marqués comme estimés dans la relecture, et une tentative sans horodatage réel de début ou de fin n'est pas enregistrée. Les états complets restent l'autorité finale. Le journal indique les requêtes, les réponses et les mouvements récupérés. Aucune modification du catalogue ni des sauvegardes. Tests : `npm test`, `npm run test:gan`, `npm run test:history`, `npm run test:training`. La prise en charge effective des commandes D1 par le firmware du GAN i4 doit être vérifiée physiquement.
 
 ### v0.3.4 — Entraînement proche du Chrono
 - Deux vues isométriques opposées par cas F2L, paire cible en couleur et bordée de blanc.
@@ -214,7 +214,7 @@ Test supplémentaire : `python tests/route_browser_test.py` (Playwright et Chrom
 - Training advances automatically 850 ms after a successful attempt. Select repetition/random/weighted in Options as before.
 - The target icon in the header switches automatic focus on/off. When ready (connected/virtual) or timing (manual), navigation is hidden without shifting the cube or stats. Focus restores navigation on completion/interruption. The six sidebar icons retain their positions when folded or expanded.
 - The normal Chrono completion plays two notes; PB plays the personalized imported sound or a built-in victory chime plus confetti. Use **Réglages → Son de record personnel → Tester la célébration** to check both audio and visuals. Reduced-motion mode shows static confetti. Audio requires a prior browser gesture, and actual playback depends on device/browser volume. Original FNAF audio is not included.
-- F2L cases are numbered 1–41 using the primary front-right sequences from the SpeedCubeDB-derived MIT source, with validated Khûbe alternatives and original single-perspective SVG diagrams. Previous attempts retain their internal case IDs. The source page was not directly reachable; see THIRD_PARTY_NOTICES.md.
+- F2L cases are numbered 1–41 using the primary front-right sequences from the SpeedCubeDB-derived MIT source, with validated Tracube alternatives and original single-perspective SVG diagrams. Previous attempts retain their internal case IDs. The source page was not directly reachable; see THIRD_PARTY_NOTICES.md.
 - `npm test` and `npm run test:focus-feedback` exercise the logic and Chromium feedback/focus integration. Hardware validation is still required.
 
 ## v0.3.9 — récupération du chronométrage d’entraînement, focus et slots F2L
@@ -230,7 +230,7 @@ Tests : `npm test` ; `npm run test:training-estimate` ; `npm run test:gatt-queue
 
 - The Chrono and training panels show rolling GAN TPS over the previous two seconds, even during preparation or between attempts. Counts are received quarter turns per second, not a new solve or a saved statistic. `≈` means recovered turns were included; delivery latency can affect the live rate. Disconnection or a lost state resets the rate.
 - The autonomous build includes an installable manifest, icons, and a versioned offline service worker. It caches the local app, including the route solver worker. The optional React/Vite build remains experimental and is not the PWA target.
-- Windows: start `scripts/start-windows.bat`, keep the same existing `http://localhost:5173` origin, then use Chrome/Edge's install-app menu. Wait for the first load to complete and reopen before trying offline. On an update, close all Khûbe tabs/app windows and reopen while the server is available; the service worker does not force a reload during a solve.
+- Windows: start `scripts/start-windows.bat`, keep the same existing `http://localhost:5173` origin, then use Chrome/Edge's install-app menu. Wait for the first load to complete and reopen before trying offline. On an update, close all Tracube tabs/app windows and reopen while the server is available; the service worker does not force a reload during a solve.
 - Android: use Chrome. The app must be served from a trusted secure origin (HTTPS, or localhost on the phone). Merely opening the PC's LAN IP over plain HTTP does not enable Web Bluetooth or installation. See `docs/MOBILE.md` for a local USB test and a trusted HTTPS option. No backend/account or cloud sync is introduced. Device databases remain separate; export/import JSON to transfer data. Do not clear browser data to update.
 - Android BLE/installation and offline reopening on real devices are not yet verified. The sandbox blocks localhost navigation in Chromium; offline worker behavior has been tested with mocked cache APIs, not a real installed PWA.
 
@@ -261,7 +261,7 @@ Les repères et cinq derniers temps ont des chiffres plus petits. Glisse le bord
 
 Réglages → Animations de l’interface : **Activées** force les transitions de l'interface, **Automatiques** respecte la préférence de réduction de mouvement du système, **Désactivées** les rend instantanées. Le focus s'ouvre par fondu et la fin d'un solve fait revenir les fenêtres par fondu et les petites commandes par glissement. Les rotations du cube restent indépendantes.
 
-Si la PWA affiche encore une ancienne version, ferme toutes les fenêtres et tous les onglets Khûbe après avoir chargé la nouvelle version, puis rouvre l'application pour laisser le service worker installer/activer sa mise à jour. Ne supprime pas les données du site : cela effacerait les sauvegardes locales.
+Si la PWA affiche encore une ancienne version, ferme toutes les fenêtres et tous les onglets Tracube après avoir chargé la nouvelle version, puis rouvre l'application pour laisser le service worker installer/activer sa mise à jour. Ne supprime pas les données du site : cela effacerait les sauvegardes locales.
 
 ### v0.4.5 — Fenêtres adaptatives et mélange
 
@@ -303,3 +303,8 @@ Crée une session `Rzizi`, `AD` ou `mogbang` pour activer le preset secret corre
 ### v0.4.12 — Cube et navigation
 - Retour aux stickers à coins légèrement arrondis (4 px), joints 3,6 px et plastique #151716 ; capture du pointeur conservée.
 - Centrage stable des onglets sur ordinateur : gouttières symétriques et grilles indépendantes de l'état du catalogue d'entraînement.
+
+
+### Tracube 0.4.13
+
+Chrono principal sans bouton Démarrer : espace sur ordinateur, appui tactile hors commandes sur smartphone, glisser pour orienter le cube sans déclencher le chrono. Inspection facultative de 15 s, pénalités +2 / DNF, et probabilités CFOP calculées par classe d’états. Les probabilités F2L sont conditionnelles au dernier slot (les autres étant résolus). Les anciens identifiants de stockage, URL GitHub et applicationId Android sont volontairement conservés pour ne pas rendre les données historiques inaccessibles. Le code Web et l’enveloppe Capacitor restent communs.
