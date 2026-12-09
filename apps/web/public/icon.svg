@@ -1,5 +1,4 @@
 <svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
-<rect width="512" height="512" fill="#676767"/>
 <rect x="14.3766" y="255.5" width="341" height="341" rx="8" transform="rotate(-45 14.3766 255.5)" fill="#171A1C"/>
 <rect x="85" y="85" width="341" height="341" rx="8" fill="#171A1C"/>
 <path d="M93 101C93 96.5817 96.5817 93 101 93H188C192.418 93 196 96.5817 196 101V188C196 192.418 192.418 196 188 196H101C96.5817 196 93 192.418 93 188V101Z" fill="#FF070B"/>
