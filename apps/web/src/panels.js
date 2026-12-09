@@ -91,6 +91,8 @@ export function movablePanels(panels, reset) {
         let drag = null;
         if (id === 'metrics' || id === 'recent' || id === 'training-alg' || id === 'training-stat' || id === 'last-solve') {
             for (const axis of ['x', 'y', 'both']) {
+                if (id === 'metrics' && axis === 'y')
+                    continue; // Repères follows its content height.
                 const grip = document.createElement('button');
                 grip.type = 'button';
                 grip.className = 'widget-resize' + (axis === 'both' ? '' : ' widget-resize-' + axis);

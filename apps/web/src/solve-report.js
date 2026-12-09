@@ -20,6 +20,13 @@ export function mountSolveReport(parent, solve) {
 }
 /** Persistent split panel. Missing movement data is never replaced with fake timing. */
 export function mountLastSolveSummary(parent, solve, history = []) {
+    const preferenceKey = 'tracube.summaryF2LCollapsed';
+    let collapsed = parent.dataset.f2lCollapsed === 'true';
+    if (parent.dataset.f2lCollapsed === undefined)
+        try {
+            collapsed = localStorage.getItem(preferenceKey) === 'true';
+        }
+        catch { }
     parent.replaceChildren();
     const total = document.createElement('div');
     total.className = 'split-total';
@@ -43,11 +50,19 @@ export function mountLastSolveSummary(parent, solve, history = []) {
     const table = document.createElement('table');
     table.className = 'split-table';
     const fraction = (p) => a && a.totalMs > 0 ? Math.max(0, Math.min(100, 100 * p.timeMs / a.totalMs)) : 0;
-    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + labels.map((label, i) => { const p = phases[i]; return '<tr data-split="' + colors[i] + '"' + (i >= 2 && i <= 5 ? ' class="split-pair"' : '') + '><th scope="row">' + label + '</th><td><div class="split-duration"><span>' + (p ? (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) : '—') + '</span><span class="split-track" ' + (p ? 'role="img" aria-label="' + fraction(p).toFixed(1) + ' % du temps" title="' + fraction(p).toFixed(1) + ' % du temps"' : 'aria-hidden="true"') + '><i style="width:' + (p ? fraction(p) : 0) + '%"></i></span></div></td><td>' + (p && p.recognitionMs !== null && p.moves !== 0 ? '≈ ' + formatTime(p.recognitionMs) : '—') + '</td><td>' + (p && p.tps !== null ? (p.estimated ? '≈ ' : '') + p.tps.toFixed(1) : '—') + '</td></tr>'; }).join('') + '</tbody>';
+    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + labels.map((label, i) => { const p = phases[i]; return '<tr data-split="' + colors[i] + '"' + (i >= 2 && i <= 5 ? ' class="split-pair"' : '') + '><th scope="row">' + (i === 1 ? '<button type="button" class="split-f2l-toggle" aria-expanded="true" aria-label="Masquer les quatre paires F2L"><span class="split-f2l-chevron" aria-hidden="true">▾</span>F2L</button>' : label) + '</th><td><div class="split-duration"><span>' + (p ? (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) : '—') + '</span><span class="split-track" ' + (p ? 'role="img" aria-label="' + fraction(p).toFixed(1) + ' % du temps" title="' + fraction(p).toFixed(1) + ' % du temps"' : 'aria-hidden="true"') + '><i style="width:' + (p ? fraction(p) : 0) + '%"></i></span></div></td><td>' + (p && p.recognitionMs !== null && p.moves !== 0 ? '≈ ' + formatTime(p.recognitionMs) : '—') + '</td><td>' + (p && p.tps !== null ? (p.estimated ? '≈ ' : '') + p.tps.toFixed(1) : '—') + '</td></tr>'; }).join('') + '</tbody>';
     parent.append(table);
-    const note = document.createElement('p');
-    note.className = 'split-note';
-    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Croix ' + (a ? faceNames[a.crossFace] : '—') + ' · barres : part du temps total. Reconn. ≈ ; TPS moyen.';
-    parent.append(note);
+    const button = table.querySelector('.split-f2l-toggle');
+    const pairs = Array.from(table.querySelectorAll('.split-pair'));
+    const paint = () => { parent.dataset.f2lCollapsed = String(collapsed); for (const row of pairs)
+        row.hidden = collapsed; button.setAttribute('aria-expanded', String(!collapsed)); button.setAttribute('aria-label', (collapsed ? 'Afficher' : 'Masquer') + ' les quatre paires F2L'); button.querySelector('span').textContent = collapsed ? '▸' : '▾'; };
+    paint();
+    button.onclick = () => { collapsed = !collapsed; paint(); try {
+        localStorage.setItem(preferenceKey, String(collapsed));
+    }
+    catch { } };
+    // Missing analysis remains available as a tooltip without a permanent footer.
+    if (!solve || result && !result.ok)
+        table.title = !solve ? 'En attente de la première résolution' : result && !result.ok ? result.reason : '';
 }
 //# sourceMappingURL=solve-report.js.map
