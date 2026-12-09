@@ -1,12 +1,15 @@
-import { analyzeSolve, faceNames, splitColor } from '../../../packages/core/src/solve-analysis.js';
+import { analyzeSolve, analyzeAutomatic, faceNames, splitColor } from '../../../packages/core/src/solve-analysis.js';
 import { FACES } from '../../../packages/core/src/cube.js';
-import { formatTime } from '../../../packages/core/src/timer.js';
+import { formatTime, effective, sessionMoments } from '../../../packages/core/src/timer.js';
 export function mountSolveReport(parent, solve) {
     const section = document.createElement('section');
     section.className = 'cfop-report';
     section.innerHTML = `<div class="cfop-head"><h3>Analyse CFOP</h3><label>Couleur de la croix <select aria-label="Couleur de la croix" class="cfop-cross">${FACES.map(f => `<option value="${f}">${faceNames[f]}</option>`).join('')}</select></label></div><div class="cfop-result"></div>`;
     parent.append(section);
     const select = section.querySelector('select'), result = section.querySelector('.cfop-result');
+    const auto = analyzeAutomatic(solve);
+    if (auto.ok)
+        select.value = auto.analysis.crossFace;
     const row = (p, sub = false) => `<tr class="${sub ? 'cfop-pair' : ''}"><td>${p.label}${p.colors?.map(c => `<span class="cfop-dot" title="${faceNames[c]}" style="background:${splitColor(c)}"></span>`).join('') ?? ''}</td><td>${p.estimated ? '≈ ' : ''}${formatTime(p.timeMs)}</td><td>${p.recognitionMs === null || p.moves === 0 ? '—' : '≈ ' + formatTime(p.recognitionMs)}</td><td>${p.moves}</td><td>${p.tps === null ? '—' : (p.estimated ? '≈ ' : '') + p.tps.toFixed(2)}</td></tr>`;
     const render = () => { const r = analyzeSolve(solve, select.value); if (!r.ok) {
         result.textContent = r.reason;
@@ -16,13 +19,23 @@ export function mountSolveReport(parent, solve) {
     render();
 }
 /** Persistent split panel. Missing movement data is never replaced with fake timing. */
-export function mountLastSolveSummary(parent, solve) {
+export function mountLastSolveSummary(parent, solve, history = []) {
     parent.replaceChildren();
     const total = document.createElement('div');
     total.className = 'split-total';
     total.textContent = solve ? formatTime(solve.penalty === 'DNF' ? Infinity : solve.timeMs + (solve.penalty === '+2' ? 2000 : 0)) + (solve.penalty === '+2' ? ' +2' : '') : '—';
+    const prior = solve ? history.filter(s => s.id !== solve.id && s.date <= solve.date) : [];
+    const { mean } = sessionMoments(prior);
+    if (solve && mean !== null && Number.isFinite(effective(solve))) {
+        const delta = effective(solve) - mean;
+        const label = document.createElement('span');
+        label.className = 'split-delta ' + (delta < 0 ? 'faster' : delta > 0 ? 'slower' : 'even');
+        label.textContent = (delta < 0 ? '−' : '+') + (Math.abs(delta) / 1000).toFixed(2) + ' s';
+        label.title = 'Écart à la moyenne des résolutions précédentes de la session';
+        total.append(label);
+    }
     parent.append(total);
-    const result = solve ? analyzeSolve(solve) : undefined;
+    const result = solve ? analyzeAutomatic(solve) : undefined;
     const a = result?.ok ? result.analysis : undefined;
     const labels = ['Croix', 'F2L', 'Paire 1', 'Paire 2', 'Paire 3', 'Paire 4', 'OLL', 'PLL'];
     const colors = ['cross', 'f2l', 'pair1', 'pair2', 'pair3', 'pair4', 'oll', 'pll'];
@@ -34,7 +47,7 @@ export function mountLastSolveSummary(parent, solve) {
     parent.append(table);
     const note = document.createElement('p');
     note.className = 'split-note';
-    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Barres : part du temps total hors pénalité. Croix blanche · reconn. ≈ intervalle avant le premier mouvement de la phase, mouvement inclus. TPS moyen.';
+    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Croix ' + (a ? faceNames[a.crossFace] : '—') + ' · barres : part du temps total. Reconn. ≈ ; TPS moyen.';
     parent.append(note);
 }
 //# sourceMappingURL=solve-report.js.map

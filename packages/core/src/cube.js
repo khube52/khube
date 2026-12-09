@@ -42,10 +42,40 @@ export function applyMove(state, raw) { const { axis, layers, dir, turns } = mov
     n = rotate(n, axis, dir);
 } return { ...s, p, n }; }); }
 export function applyAlg(state, moves) { return moves.reduce(applyMove, state); }
-export function randomTurns(count = 25) { const result = []; let lastAxis = -1; for (let i = 0; i < count; i++) {
-    const candidates = FACES.filter(f => moveSpec(f).axis !== lastAxis);
+export function randomTurns(count = 25, includeSlices = false) { const result = []; let lastAxis = -1; for (let i = 0; i < count; i++) {
+    const candidates = (includeSlices ? [...FACES, 'M'] : FACES).filter(f => moveSpec(f).axis !== lastAxis);
     const f = candidates[Math.floor(Math.random() * candidates.length)];
     lastAxis = moveSpec(f).axis;
     result.push(f + ['', "'", '2'][Math.floor(Math.random() * 3)]);
+} if (includeSlices && result.length && !result.some(m => m.startsWith('M'))) {
+    const indices = result.map((m, i) => moveSpec(m).axis === 0 ? i : -1).filter(i => i >= 0);
+    const i = indices.length ? indices[Math.floor(Math.random() * indices.length)] : Math.floor(Math.random() * result.length);
+    result[i] = 'M' + result[i].slice(1);
 } return result; }
+/** Restore the canonical center orientation after slices, wide moves or rotations. */
+const centerKey = (s) => FACES.map(f => faceColor(s, f, 1, 1)).join('');
+const centerHome = FACES.join('');
+let orientations;
+export function canonicalCenters(state) {
+    const key = centerKey(state);
+    if (key === centerHome)
+        return state;
+    if (!orientations) {
+        orientations = new Map();
+        const queue = [{ s: solved(), path: [] }];
+        for (let i = 0; i < queue.length; i++) {
+            const { s, path } = queue[i];
+            const k = centerKey(s);
+            if (orientations.has(k))
+                continue;
+            orientations.set(k, inverse(path));
+            for (const m of ['x', 'y', 'z'])
+                queue.push({ s: applyMove(s, m), path: [...path, m] });
+        }
+    }
+    const path = orientations.get(key);
+    if (!path)
+        throw Error('Invalid center orientation');
+    return applyAlg(state, path);
+}
 //# sourceMappingURL=cube.js.map

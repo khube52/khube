@@ -1,11 +1,10 @@
-import { applyMove, applyAlg, parseAlg, signature, solved, FACES, COLORS } from './cube.js';
+import { applyMove, applyAlg, parseAlg, signature, solved, FACES, COLORS, canonicalCenters } from './cube.js';
 export const faceNames = { U: 'blanc', D: 'jaune', F: 'vert', B: 'bleu', R: 'rouge', L: 'orange' };
 const equal = (a, b) => a.every((v, i) => v === b[i]);
 const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
 const norm = { U: [0, 1, 0], D: [0, -1, 0], F: [0, 0, 1], B: [0, 0, -1], R: [1, 0, 0], L: [-1, 0, 0] };
 const reference = solved();
 const solvedKey = signature(reference);
-const outer = /^[URFDLB](?:2|')?$/;
 /** Ordered CFOP state checkpoints. Later algorithms may temporarily disrupt earlier phases.
  * Pair checkpoints are inferred only within the F2L interval, when the cross is intact.
  */
@@ -16,8 +15,6 @@ export function analyzeSolve(s, cross = 'U') {
         return { ok: false, reason: 'Résolution DNF : rapport CFOP non calculé.' };
     try {
         const scramble = parseAlg(s.scramble);
-        if (!scramble.every(m => outer.test(m)) || !s.moves.every(m => outer.test(m.move)))
-            return { ok: false, reason: 'Les rotations de référentiel et tranches ne sont pas prises en charge pour cette analyse.' };
         if (!Number.isFinite(s.timeMs) || s.timeMs < 0 || s.moves.some((m, i) => !Number.isFinite(m.tMs) || m.tMs < 0 || m.tMs > s.timeMs + 1 || (i > 0 && m.tMs < s.moves[i - 1].tMs)))
             return { ok: false, reason: 'Horodatages incohérents.' };
         const axis = norm[cross], sides = FACES.filter(f => dot(norm[f], axis) === 0), last = FACES.find(f => dot(norm[f], axis) === -1);
@@ -28,10 +25,10 @@ export function analyzeSolve(s, cross = 'U') {
         const predicates = [(state) => exact(state, crossStickers), ...slots.map(slot => (state) => exact(state, slot.stickers)), (state) => state.filter(t => equal(t.n, norm[last])).every(t => t.color === last)];
         let state = applyAlg(reference, scramble);
         const checkpoints = [];
-        const inspect = () => checkpoints.push(predicates.map(p => p(state)));
+        const inspect = () => { const normalized = canonicalCenters(state); checkpoints.push(predicates.map(p => p(normalized))); };
         inspect();
         s.moves.forEach(m => { state = applyMove(state, m.move); inspect(); });
-        if (signature(state) !== solvedKey)
+        if (signature(canonicalCenters(state)) !== solvedKey)
             return { ok: false, reason: 'La relecture ne se termine pas sur un cube résolu : historique incomplet ou divergent.' };
         const crossEnd = checkpoints.findIndex(c => c[0]);
         const f2lEnd = checkpoints.findIndex((c, i) => i >= crossEnd && c.slice(0, 5).every(Boolean));
@@ -49,7 +46,7 @@ export function analyzeSolve(s, cross = 'U') {
         let cursor = crossEnd;
         const sorted = slots.map((slot, i) => ({ slot, index: pairMilestones[i] })).sort((a, b) => a.index - b.index);
         const pairs = sorted.map(({ slot, index }, i) => { const next = i === 3 ? f2lEnd : Math.max(cursor, index); const r = split('Paire ' + (i + 1), cursor, next, slot.colors); cursor = next; return r; });
-        const result = { cross: split('Croix', 0, crossEnd), f2l: split('F2L', crossEnd, f2lEnd), pairs, oll: split('OLL', f2lEnd, ollEnd), pll: split('PLL', ollEnd, end, undefined, true), totalMs: s.timeMs, estimated: s.moves.some(m => m.estimated), precompleted: sorted.filter(p => p.index <= crossEnd).length };
+        const result = { crossFace: cross, cross: split('Croix', 0, crossEnd), f2l: split('F2L', crossEnd, f2lEnd), pairs, oll: split('OLL', f2lEnd, ollEnd), pll: split('PLL', ollEnd, end, undefined, true), totalMs: s.timeMs, estimated: s.moves.some(m => m.estimated), precompleted: sorted.filter(p => p.index <= crossEnd).length };
         return { ok: true, analysis: result };
     }
     catch {
@@ -57,4 +54,23 @@ export function analyzeSolve(s, cross = 'U') {
     }
 }
 export function splitColor(face) { return COLORS[face]; }
+/** Earliest aligned cross, with earliest F2L as tie-breaker. A tied starting face is ambiguous. */
+const autoCache = new WeakMap();
+export function analyzeAutomatic(s) {
+    const key = s.penalty + ':' + s.timeMs + ':' + s.moves.length + ':' + s.scramble;
+    const cached = autoCache.get(s);
+    if (cached?.key === key)
+        return cached.result;
+    const white = analyzeSolve(s, 'U');
+    if (!white.ok) {
+        autoCache.set(s, { key, result: white, ambiguous: false });
+        return white;
+    }
+    const options = FACES.map(f => f === 'U' ? white : analyzeSolve(s, f)).filter((r) => r.ok).sort((a, b) => a.analysis.cross.to - b.analysis.cross.to || a.analysis.f2l.to - b.analysis.f2l.to);
+    const result = options[0] ?? white;
+    const ambiguous = options.length > 1 && options[1].analysis.cross.to === result.analysis.cross.to && options[1].analysis.f2l.to === result.analysis.f2l.to;
+    autoCache.set(s, { key, result, ambiguous });
+    return result;
+}
+export function automaticCrossCertain(s) { const r = analyzeAutomatic(s); return r.ok && !autoCache.get(s)?.ambiguous ? r.analysis.crossFace : null; }
 //# sourceMappingURL=solve-analysis.js.map

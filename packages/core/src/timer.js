@@ -53,4 +53,6 @@ export class Inspection {
     display(now) { const p = this.penalty(now); return p === 'none' ? String(Math.max(0, Math.ceil((15000 - this.elapsed(now)) / 1000))) : p; }
     consume(now) { const p = this.penalty(now); this.clear(); return p; }
 }
+export function sessionMoments(solves) { const times = solves.map(effective).filter(Number.isFinite); if (!times.length)
+    return { mean: null, sd: null }; const mean = times.reduce((a, b) => a + b, 0) / times.length; return { mean, sd: Math.sqrt(times.reduce((sum, t) => sum + (t - mean) ** 2, 0) / times.length) }; }
 //# sourceMappingURL=timer.js.map
