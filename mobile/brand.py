@@ -1,4 +1,4 @@
-"""Reuse the actual Khûbe launcher art in the generated Android shell."""
+"""Reuse the actual Tracube launcher art in the generated Android shell."""
 from pathlib import Path
 from PIL import Image
 root=Path(__file__).resolve().parent
@@ -10,4 +10,10 @@ for folder in res.glob('mipmap-*'):
         with Image.open(path) as old:
             size=old.size
         art=maskable if 'foreground' in path.stem else icon
-        art.resize(size,Image.Resampling.LANCZOS).save(path)
+        if 'foreground' in path.stem:
+            layer=Image.new('RGBA',size,'#202723')
+            target=(round(size[0]*.74),round(size[1]*.74))
+            layer.paste(art.resize(target,Image.Resampling.LANCZOS),((size[0]-target[0])//2,(size[1]-target[1])//2))
+            layer.save(path)
+        else:
+            art.resize(size,Image.Resampling.LANCZOS).save(path)

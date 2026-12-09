@@ -1,6 +1,6 @@
-# Khûbe Mobile — preview native
+# Tracube Mobile — preview native
 
-This folder is only a Capacitor shell. All application code, storage, timer and CFOP remain in the shared repository. No server.url is configured; the autonomous dist build is copied into the APK. The application ID is com.khube52.khube (provisional until release). The Android Gradle project is generated from the pinned Capacitor 8.6.3 template; it is not yet a checked-in, customized native platform.
+This folder is only a Capacitor shell. All application code, storage, timer and CFOP remain in the shared repository. No server.url is configured; the autonomous dist build is copied into the APK. The application ID is com.khube52.khube (legacy ID intentionally kept so upgrades can preserve app-local data; signing continuity still required). The Android Gradle project is generated from the pinned Capacitor 8.6.3 template; it is not yet a checked-in, customized native platform.
 
 ## Local development
 
@@ -13,3 +13,5 @@ The Android preview workflow builds the shared code, runs unit tests and Chromiu
 Native BLE, permissions, native import/export, lifecycle, wake lock, data migration/persistence across app updates, Android back behavior and actual offline/device testing remain open. Web Bluetooth is not assumed to be available in the WebView. Use JSON export/import for cross-origin migration; there is no automatic browser data sharing.
 
 No iOS platform has been generated yet. All native integration must stay behind platform adapters. Do not copy the retired Android projects.
+
+The visible brand and packages are Tracube. The historical IndexedDB and localStorage keys, application ID, and repository URL are kept for compatibility. The inspection setting is part of version-1 JSON backups; old snapshots default to disabled. The repository and public site URL require a separate migration if renamed.

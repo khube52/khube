@@ -997,3 +997,10 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
  #page-timer #mobile-penalties{position:relative;z-index:1}
  .mobile-secondary .tracube-mark{width:25px;height:25px;margin-inline:1px 3px}
 }
+
+@media(max-width:720px){
+ #page-timer .timer-layout{align-items:stretch}
+ #page-timer .timer-center{align-self:stretch}
+ #page-timer[data-mode=manual] .clock-block{width:100%}
+ #page-timer[data-mode=manual] .stage .cube-scene{touch-action:none}
+}

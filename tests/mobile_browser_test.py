@@ -40,7 +40,10 @@ try:
             if w<=720:
                 assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(w,h,'timer',page.evaluate('document.documentElement.scrollHeight'))
                 assert page.locator('#clock').evaluate('e=>e.getBoundingClientRect().bottom<document.querySelector(".header-nav").getBoundingClientRect().top')
+                assert page.locator('#clock').evaluate('e=>{const r=e.getBoundingClientRect();return Math.abs(r.y+r.height/2-innerHeight/2)<innerHeight*.14}'),(w,h,'clock center')
+                assert page.locator('#metrics-widget').evaluate('e=>{const r=e.getBoundingClientRect(),nav=document.querySelector(".header-nav").getBoundingClientRect();return nav.top-r.bottom>=-1&&nav.top-r.bottom<64}'),(w,h,'bottom metrics')
             nav('training')
+            expect(page.locator('.case-probability').first).to_contain_text('%')
             page.locator('.training-card-open').first.tap()
             expect(page.locator('#training-detail')).to_be_visible()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,h,'detail')
@@ -50,7 +53,16 @@ try:
         nav('timer')
         page.locator('#focus-toggle').click()
         expect(page.locator('.head-session')).to_be_hidden()
-        page.locator('#clock').tap()
+        # A drag on the preview must not start a manual solve.
+        cube=page.locator('#cube-main .cube-scene').bounding_box()
+        cdp=page.context.new_cdp_session(page)
+        x,y=cube['x']+cube['width']/2,cube['y']+cube['height']/2
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':x,'y':y}]})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+40,'y':y}]})
+        cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
+        expect(page.locator('#timer-status')).to_have_text('Prêt à résoudre')
+        # Tap an empty surface at the edge, not the clock or a button.
+        page.touchscreen.tap(6,round(page.locator('#clock').bounding_box()['y']+20))
         expect(page.locator('.shell')).to_have_class(__import__('re').compile('practice-focus'))
         rect=page.locator('#clock').bounding_box()
         cdp=page.context.new_cdp_session(page)
@@ -82,6 +94,15 @@ try:
         nav('settings')
         page.reload()
         expect(page.locator('#inspection-enabled')).to_be_checked()
+        desktop=browser.new_page(viewport={'width':1366,'height':768},service_workers='block')
+        desktop.goto(f'http://127.0.0.1:{server.server_port}/')
+        expect(desktop.locator('#scramble')).not_to_have_text('Chargement…',timeout=20000)
+        expect(desktop.locator('#start-stop')).to_have_count(0)
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#timer-status')).to_have_text('Résolution en cours')
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#timer-status')).to_have_text('Résolution terminée')
+        desktop.close()
         assert not errors,errors
         browser.close()
 finally:
