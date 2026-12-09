@@ -4,5 +4,5 @@ export function registerPwa(){
  const native=(window as Window&{Capacitor?:{isNativePlatform?:()=>boolean}}).Capacitor?.isNativePlatform?.();
  if(native)return;
  if(!window.isSecureContext||!('serviceWorker' in navigator))return;
- window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Khûbe offline cache unavailable:',error));},{once:true});
+ window.addEventListener('load',()=>{void navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Tracube offline cache unavailable:',error));},{once:true});
 }
