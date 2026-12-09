@@ -1,6 +1,0 @@
-.gradle/
-**/build/
-local.properties
-app/src/main/assets/catalogue.json
-app/src/main/assets/THIRD_PARTY_NOTICES.md
-app/src/main/assets/LICENSE
