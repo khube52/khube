@@ -1,3 +1,4 @@
+import type {TrainingData} from './training.js';
 import {effective,type Solve} from './timer.js';
 /** Milestones reflect existing valid solves, not streaks or repeated engagement. */
 export const ACHIEVEMENTS=[
@@ -9,4 +10,4 @@ export const ACHIEVEMENTS=[
  {id:'sub10',name:'Cube en PLS',description:'Résoudre en moins de 10 s.',limit:10000},
  {id:'sub5',name:'Le temps a laggé',description:'Résoudre en moins de 5 s.',limit:5000},
 ] as const;
-export function achievements(solves:readonly Solve[]){return ACHIEVEMENTS.map(a=>{const first=[...solves].filter(s=>s.timeMs>0&&effective(s)<a.limit).sort((a,b)=>a.date.localeCompare(b.date))[0];return {...a,unlocked:!!first,date:first?.date??null};});}
+export function achievements(solves:readonly Solve[],training?:TrainingData){const timed=ACHIEVEMENTS.map(a=>{const first=[...solves].filter(s=>s.timeMs>0&&effective(s)<a.limit).sort((a,b)=>a.date.localeCompare(b.date))[0];return {...a,unlocked:!!first,date:first?.date??null};});const ids=Array.from({length:41},(_,i)=>['','-fl','-bl','-br'].map(suffix=>'f2l-'+(i+1)+suffix)).flat();const count=ids.filter(id=>training?.preferences[id]?.status==='mastered').length;return [...timed,{id:'majorant',name:'Majorant',description:'Maîtriser les 41 cas F2L dans les quatre slots ('+count+'/164).',limit:Infinity,unlocked:count===164,date:null}];}

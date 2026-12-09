@@ -21,3 +21,5 @@ test('secret deletion removes its unlock, preserves sessions and allows rediscov
  assert.equal(removeAppearancePreset(s.settings,'secret-mogbang'),true);assert.deepEqual(s.settings.unlocked,['aurora']);assert.equal(s.settings.presets.length,1);assert.equal(s.sessions.length,1);
  assert.equal(removeAppearancePreset(s.settings,'secret-mogbang'),false);s.settings.presets.push(secretPreset('mogbang'));s.settings.unlocked.push('mogbang');assert.equal(validateSnapshot(s).settings.presets[1].appearance.palette,'violet');
 });
+
+test('Majorant requires every F2L slot variant and is revoked when unlearned',()=>{const s=defaults();const a=()=>achievements([],s.training).find(x=>x.id==='majorant');assert.equal(a().unlocked,false);for(let i=1;i<=41;i++)for(const suffix of ['','-fl','-bl','-br'])s.training.preferences['f2l-'+i+suffix]={status:'mastered',preferred:'',custom:[]};assert.equal(a().unlocked,true);s.training.preferences['f2l-41-br'].status='learning';assert.equal(a().unlocked,false);});

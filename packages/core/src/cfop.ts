@@ -51,19 +51,11 @@ function makeCase(family:Family,id:string,goal:Goal,algorithms:string[],group:st
 export function catalog():AlgCase[]{const primary=f2lCases().map(c=>({...c,slot:'FR' as const}));const f:AlgCase[]=[...primary,...(["y'",'y2','y'] as const).flatMap((rotation,i)=>primary.map(c=>{const regripped=c.algorithms.map(a=>rotation+' '+a),setup=inverse(physicalNotation(regripped[0]!)),state=applyAlg(solved(),setup);const direct=regripped.map(a=>compact(physicalNotation(a)).map(displayTurn).join(' '));const algorithms=[...new Set([...direct,...regripped])];return {...c,id:c.id+'-'+F2L_SLOTS[i+1]!.toLowerCase(),slot:F2L_SLOTS[i+1]!,algorithms,setup,state};}))];const o=Object.entries(ollData).map(([id,a])=>makeCase('OLL','oll-'+id,'orientation',a,'Orientation'));const p=Object.entries(pllData).map(([id,a])=>makeCase('PLL','pll-'+id,'permutation',a,'Permutation'));const edgeAlgs=["F R U R' U' F'","F U R U' R' F'","F R U R' U' F' f R U R' U' f'"];const twoO=[...edgeAlgs.map((a,i)=>({...makeCase('2-look OLL','2oll-edge-'+(i+1),'edges',[a],'Croix jaune'),name:['Ligne','Angle','Point'][i]!})),...o.filter(c=>Number(c.id.split('-')[1])>=21&&Number(c.id.split('-')[1])<=27).map(c=>({...c,id:'2'+c.id,name:c.name,family:'2-look OLL' as const,group:'Coins jaunes'}))];const twoP=[...p.filter(c=>['pll-T','pll-Y'].includes(c.id)).map(c=>({...c,id:'2'+c.id,name:c.id==='pll-T'?'Coins adjacents':'Coins diagonaux',family:'2-look PLL' as const,goal:'corners' as const,group:'Coins'})),...p.filter(c=>['pll-Ua','pll-Ub','pll-H','pll-Z'].includes(c.id)).map(c=>({...c,id:'2'+c.id,family:'2-look PLL' as const,group:'Arêtes'}))];return [...f,...o,...p,...twoO,...twoP];}
 export function validAlternative(c:AlgCase,alg:string){try{return !!alg.trim()&&caseGoalReached(applyAlg(c.state,physicalNotation(alg)),c);}catch{return false;}}
 
-/** Theoretical recognition probabilities under uniform legal states at the given stage. F2L assumes the other three slots are solved. Skip cases are included in each denominator. */
-export function caseProbability(c:AlgCase):{numerator:number;denominator:number}{
- const rotations=['','D','D2',"D'"];
- const orbit=(key:(state:CubeState)=>string)=>new Set(rotations.map(m=>key(m?applyMove(c.state,m):c.state))).size;
- if(c.family==='F2L'){const colors:Record<F2LSlot,readonly string[]>={FR:['FL','FLU'],FL:['FR','FRU'],BL:['BR','BRU'],BR:['BL','BLU']};return {numerator:orbit(s=>pairKey(s,colors[c.slot??'FR'])),denominator:150};}
- if(c.family==='OLL')return {numerator:orbit(orientationKey),denominator:216};
- if(c.family==='PLL')return {numerator:pllOrbit(c.state).length,denominator:288};
- if(c.family==='2-look OLL'){
-  if(c.group==='Croix jaune')return {numerator:c.id==='2oll-edge-1'?2:c.id==='2oll-edge-2'?4:1,denominator:8};
-  return {numerator:orbit(orientationKey),denominator:27};
- }
- if(c.group==='Coins')return {numerator:c.id==='2pll-T'?4:1,denominator:6};
- const edgeCounts:Record<string,number>={'2pll-Ua':4,'2pll-Ub':4,'2pll-H':1,'2pll-Z':2};
- return {numerator:edgeCounts[c.id]??0,denominator:12};
+/** Published reference probabilities, not measured frequencies. Do not extrapolate to F2L or a user's solving method. */
+export function caseProbability(c:AlgCase):{numerator:number;denominator:number;source:string}|null{
+ const source='https://cubedojang.com/learn/case-frequency/';
+ if(c.family==='OLL'){const n=Number(c.id.split('-')[1]);return {numerator:1,denominator:n===20?216:[1,21,55,56,57].includes(n)?108:54,source};}
+ if(c.family==='PLL'){const n=c.id.slice(4);return {numerator:1,denominator:['H','Na','Nb'].includes(n)?72:['E','Z'].includes(n)?36:18,source};}
+ return null;
 }
-export function probabilityLabel(c:AlgCase){const {numerator,denominator}=caseProbability(c);return (100*numerator/denominator).toLocaleString('fr-FR',{maximumFractionDigits:2})+' %';}
+export function probabilityLabel(c:AlgCase){const p=caseProbability(c);return p?(100*p.numerator/p.denominator).toLocaleString('fr-FR',{maximumFractionDigits:2})+' % (th.)':'Fréquence non documentée';}
