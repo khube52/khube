@@ -182,10 +182,11 @@ private fun TimerScreen(model:KhubeModel,s:Settings,frame:KhubeModel.Frame,histo
         val compact=maxHeight<430.dp
         val tiny=maxHeight<320.dp
         val band=minOf(maxHeight*.32f,if(s.cube&&!compact)206.dp else 156.dp)
+        val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
         val actionHeight=if(tiny)34.dp else 48.dp
         Box(Modifier.fillMaxSize()){
             Box(Modifier.align(Alignment.TopCenter).height(band).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus)Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Text("MÉLANGE D’ENTRAÎNEMENT · 3×3",style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.Center);Text(scramble,fontSize=if(compact)12.sp else 15.sp,textAlign=TextAlign.Center,maxLines=if(tiny)2 else 4);if(!compact)Text("Mouvements aléatoires — non WCA",style=MaterialTheme.typography.labelSmall,textAlign=TextAlign.Center);if(s.cube&&!compact)CubeNet(cube,Modifier.width(140.dp).height(minOf(90.dp,band*.42f)))}}
-            TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height((maxHeight-band*2).coerceAtLeast(1.dp)))
+            TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height(timerHeight))
             Column(Modifier.align(Alignment.BottomCenter).height(band).fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally){
                 Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){if(!focus&&s.showStats)Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
                     MetricRow(listOf("PB" to formatTime(bestSingle(all.map{it.result()}),s.digits),"ao5" to avgText(results,5,s.digits),"ao12" to avgText(results,12,s.digits)))
@@ -231,12 +232,13 @@ private val faceColors=mapOf(Face.U to Color.White,Face.D to Color(0xFFFFD83D),F
     BoxWithConstraints(Modifier.fillMaxSize()) {
     val short=maxHeight<380.dp
     val band=minOf(maxHeight*.32f,170.dp)
+    val timerHeight=(maxHeight-band*2).coerceAtLeast(1.dp)
     Box(Modifier.fillMaxSize().padding(horizontal=14.dp)){
     Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(band),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
         Box(Modifier.fillMaxWidth().height(minOf(band*.57f,if(short)54.dp else 110.dp))){if(!focus)Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){TextButton(enabled=canChange,onClick={model.stopTraining()}){Text("← Catalogue")};Text(c.name,fontWeight=FontWeight.Bold);Text("${c.family} ${c.slot}",fontSize=12.sp);Text("Manuel · non vérifié",fontSize=11.sp)};CubeNet(remember(c.id){c.initial().turn("z2")},Modifier.width(130.dp).height(90.dp))}}
         Box(Modifier.fillMaxWidth().height(minOf(band*.40f,if(short)42.dp else 60.dp)),contentAlignment=Alignment.Center){if(!focus)Text("Mise en position · blanc dessus\n"+c.setup.joinToString(" "),fontFamily=FontFamily.Monospace,fontSize=11.sp,textAlign=TextAlign.Center)}
     }
-        TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height((maxHeight-band*2).coerceAtLeast(1.dp)))
+        TimerTouch(model,frame,s,Modifier.align(Alignment.Center).height(timerHeight))
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(band)){if(!focus)Column(Modifier.verticalScroll(rememberScrollState())){Row(verticalAlignment=Alignment.CenterVertically){Checkbox(pref.learned,{model.mark(pref.copy(learned=it))});Text("Appris",fontSize=12.sp);Spacer(Modifier.weight(1f));TextButton(onClick={memory=!memory}){Text(if(memory)"Mémoire" else "Guidé")};TextButton(onClick={show=true},enabled=canChange){Text("▶ Aperçu")}};if(!memory||canChange)c.algorithms.forEachIndexed{i,a->Text((if(i==0)"★ " else "")+a,Modifier.fillMaxWidth().clickable(enabled=canChange){algorithm=a;model.mark(pref.copy(preferred=a));model.train(c,a)}.background(if(a==algorithm)MaterialTheme.colorScheme.primary.copy(alpha=.14f)else Color.Transparent).padding(5.dp),fontFamily=FontFamily.Monospace,fontSize=12.sp)};val a=attempts.filter{it.caseId==c.id};Text("${a.size} essais · PB ${formatTime(a.filter{it.success}.minOfOrNull{it.timeMs})}",fontSize=12.sp)}}
     }
     }
