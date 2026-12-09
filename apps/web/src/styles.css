@@ -1078,3 +1078,9 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
 #training-progress label{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;padding:0;font-size:12px}
 #training-progress input{flex:none;margin:0}
 @media(pointer:coarse){#training-hint{display:none!important}}
+
+/* Materials apply to both static faces and each animated cubie, without changing sticker colours. */
+html[data-cube-model=transparent] .cube-face,html[data-cube-model=transparent] .turn-cubie-face{background:transparent;border-color:transparent;backface-visibility:visible}
+html[data-cube-model=transparent] .cube-face .sticker,html[data-cube-model=transparent] .turn-cubie-face .sticker{box-shadow:inset 0 0 0 1px rgba(255,255,255,.30)}
+html[data-cube-model=white] .cube-face,html[data-cube-model=white] .turn-cubie-face{background:#e8e8e5;border-color:#dadad7}
+.cube-model-setting{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}

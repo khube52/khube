@@ -23,3 +23,6 @@ test('secret deletion removes its unlock, preserves sessions and allows rediscov
 });
 
 test('Majorant requires every F2L slot variant and is revoked when unlearned',()=>{const s=defaults();const a=()=>achievements([],s.training).find(x=>x.id==='majorant');assert.equal(a().unlocked,false);for(let i=1;i<=41;i++)for(const suffix of ['','-fl','-bl','-br'])s.training.preferences['f2l-'+i+suffix]={status:'mastered',preferred:'',custom:[]};assert.equal(a().unlocked,true);s.training.preferences['f2l-41-br'].status='learning';assert.equal(a().unlocked,false);});
+
+test('Usage milestones count valid solves across all sessions and exclude DNF',()=>{const list=Array.from({length:10},(_,i)=>solve(1000,'none',new Date(2026,0,i+1).toISOString()));assert.equal(achievements(list).find(a=>a.id==='solves10').unlocked,true);assert.equal(achievements([...list.slice(0,9),solve(1000,'DNF')]).find(a=>a.id==='solves10').unlocked,false);assert.equal(achievements(list).find(a=>a.id==='solves50').unlocked,false);});
+test('Cube material migrates legacy snapshots and persists',()=>{const s=defaults();delete s.settings.cubeModel;assert.equal(validateSnapshot(s).settings.cubeModel,'classic');s.settings.cubeModel='transparent';assert.equal(validateSnapshot(s).settings.cubeModel,'transparent');s.settings.cubeModel='invalid';assert.throws(()=>validateSnapshot(s));});
