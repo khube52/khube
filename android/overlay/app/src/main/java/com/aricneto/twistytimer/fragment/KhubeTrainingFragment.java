@@ -25,15 +25,16 @@ public final class KhubeTrainingFragment extends Fragment {
     private String family="F2L";
     private int filter=0;
     private SharedPreferences learned;
+    private final Set<String> selected=new HashSet<>();
     private LinearLayout body;
     private ScrollView scroll;
     private int fg,secondary,accent,surface,background;
-    private static final class Case {
-        final String id,family,name,algorithm,facelets;
+    static final class Case {
+        final String id,family,name,algorithm,facelets,setup;
         final double probability;
         Case(JSONObject j) throws JSONException {
             id=j.getString("id"); family=j.getString("family"); name=j.getString("name");
-            algorithm=j.getString("algorithm"); facelets=j.getString("facelets");
+            algorithm=j.getString("algorithm"); facelets=j.getString("facelets"); setup=j.getString("setup");
             probability=j.optDouble("probability",Double.NaN);
         }
     }
@@ -51,7 +52,7 @@ public final class KhubeTrainingFragment extends Fragment {
         scroll.setPadding(dp(14),dp(104),dp(14),dp(76));
         body=new LinearLayout(c); body.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
-        cases.clear();
+        cases.clear(); selected.clear(); selected.addAll(learned.getStringSet("_selected",Collections.emptySet()));
         try(InputStream input=c.getAssets().open("khube_catalogue.json");ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[4096];int n;while((n=input.read(buf))!=-1)out.write(buf,0,n);
             JSONArray arr=new JSONArray(out.toString("UTF-8"));
@@ -66,7 +67,7 @@ public final class KhubeTrainingFragment extends Fragment {
     private static double luminance(int c){return (.2126*Color.red(c)+.7152*Color.green(c)+.0722*Color.blue(c))/255;}
     private static int blend(int a,int b,float f){return Color.rgb((int)(Color.red(a)*(1-f)+Color.red(b)*f),(int)(Color.green(a)*(1-f)+Color.green(b)*f),(int)(Color.blue(a)*(1-f)+Color.blue(b)*f));}
     private GradientDrawable rounded(int c,boolean selected){GradientDrawable d=new GradientDrawable();d.setColor(c);d.setCornerRadius(dp(12));d.setStroke(dp(1),blend(c,selected?accent:fg,selected?.45f:.10f));return d;}
-    private TextView text(String value,int sp,int color){TextView v=new TextView(requireContext());v.setText(value);v.setTextSize(sp);v.setTextColor(color);return v;}
+    private TextView text(String value,int sp,int color){TextView v=new TextView(requireContext());v.setText(value);v.setTextSize(sp);v.setTextColor(color);KhubeAppearance.font(v,false);return v;}
     private void gap(int h){body.addView(new View(requireContext()),new LinearLayout.LayoutParams(1,dp(h)));}
     private boolean isLearned(Case c){return learned.getBoolean(c.id,false);}
     private int count(boolean done){int n=0;for(Case c:cases)if(c.family.equals(family)&&(!done||isLearned(c)))n++;return n;}
@@ -89,10 +90,10 @@ public final class KhubeTrainingFragment extends Fragment {
         LinearLayout filters=horizontal();String[] labels={"Tous","Non appris","Appris"};
         for(int i=0;i<labels.length;i++){final int index=i;addWeighted(filters,chip(labels[i],i==filter,()->{filter=index;render(false);}));}
         body.addView(filters);gap(12);
-        if(!family.equals("F2L")){
-            TextView train=chip("Entraîner "+family,false,()->openTrainer(family.equals("OLL")?TrainerScrambler.TrainerSubset.OLL:TrainerScrambler.TrainerSubset.PLL));
-            body.addView(train,new LinearLayout.LayoutParams(-1,dp(46)));gap(12);
-        }
+        LinearLayout actions=horizontal();
+        int picked=0;for(Case c:cases)if(c.family.equals(family)&&selected.contains(c.id))picked++;
+        addWeighted(actions,chip(picked==0?"Entraîner les cas":"Sélection ("+picked+")",true,()->launch(false)));
+        addWeighted(actions,chip("Réviser en priorité",false,()->launch(true)));body.addView(actions);gap(12);
         int columns=getResources().getConfiguration().screenWidthDp>=480?4:3;
         List<Case> shown=new ArrayList<>();for(Case c:cases)if(c.family.equals(family)&&(filter==0||(filter==1&&!isLearned(c))||(filter==2&&isLearned(c))))shown.add(c);
         for(int i=0;i<shown.size();i+=columns){
@@ -108,19 +109,24 @@ public final class KhubeTrainingFragment extends Fragment {
     }
     private View tile(Case c){
         Context ctx=requireContext();boolean done=isLearned(c);
-        LinearLayout card=new LinearLayout(ctx);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(5),dp(3),dp(5),dp(10));
+        LinearLayout card=new LinearLayout(ctx);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(7),dp(3),dp(7),dp(8));
         card.setBackground(rounded(done?blend(surface,accent,.15f):surface,done));
         LinearLayout head=horizontal();head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name=text(c.name,12,done?accent:fg);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);name.setMaxLines(1);
+        TextView name=text(c.name,13,done?accent:fg);name.setTypeface(Typeface.DEFAULT,Typeface.BOLD);name.setMaxLines(1);
         head.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         CheckBox cb=new CheckBox(ctx);cb.setPadding(0,0,0,0);cb.setMinWidth(0);cb.setMinimumWidth(0);cb.setMinHeight(0);cb.setMinimumHeight(0);cb.setChecked(done);cb.setContentDescription(c.name+" appris");
         if(android.os.Build.VERSION.SDK_INT>=21)cb.setButtonTintList(ColorStateList.valueOf(done?accent:secondary));
         head.addView(cb,new LinearLayout.LayoutParams(dp(40),dp(44)));
         cb.setOnCheckedChangeListener((b,value)->{learned.edit().putBoolean(c.id,value).apply();render(true);});
         card.addView(head,new LinearLayout.LayoutParams(-1,-2));
-        CubePreview cube=new CubePreview(ctx,c.facelets,c.family);card.addView(cube,new LinearLayout.LayoutParams(-1,dp(86)));
+        CubePreview cube=new CubePreview(ctx,c.facelets,c.family);card.addView(cube,new LinearLayout.LayoutParams(-1,dp(90)));
         if(!Double.isNaN(c.probability)){TextView p=text(probability(c),12,secondary);p.setGravity(Gravity.CENTER);card.addView(p,new LinearLayout.LayoutParams(-1,-2));}
         else {TextView p=text(" ",12,secondary);card.addView(p);}
+        TextView best=text("PB "+KhubeDrills.time(KhubeDrills.best(ctx,c.id)),11,secondary);best.setGravity(Gravity.CENTER);card.addView(best);
+        CheckBox pick=new CheckBox(ctx);pick.setText("Sélect.");pick.setTextSize(11);pick.setTextColor(secondary);pick.setChecked(selected.contains(c.id));pick.setContentDescription("Sélectionner "+c.name);
+        if(android.os.Build.VERSION.SDK_INT>=21)pick.setButtonTintList(ColorStateList.valueOf(accent));
+        pick.setOnCheckedChangeListener((b,value)->{if(value)selected.add(c.id);else selected.remove(c.id);learned.edit().putStringSet("_selected",new HashSet<>(selected)).apply();render(true);});
+        card.addView(pick,new LinearLayout.LayoutParams(-1,dp(44)));
         card.setOnClickListener(v->details(c));card.setFocusable(true);return card;
     }
     private void details(Case c){
@@ -133,7 +139,17 @@ public final class KhubeTrainingFragment extends Fragment {
         CheckBox learnedBox=new CheckBox(requireContext());learnedBox.setText("Appris");learnedBox.setTextColor(fg);learnedBox.setChecked(isLearned(c));
         if(android.os.Build.VERSION.SDK_INT>=21)learnedBox.setButtonTintList(ColorStateList.valueOf(accent));
         learnedBox.setOnCheckedChangeListener((b,value)->{learned.edit().putBoolean(c.id,value).apply();render(true);});
-        panel.addView(learnedBox);new AlertDialog.Builder(requireContext()).setTitle(c.name).setView(panel).setPositiveButton(android.R.string.ok,null).show();
+        panel.addView(learnedBox);
+        panel.addView(text("PB "+KhubeDrills.time(KhubeDrills.best(requireContext(),c.id))+" · Moy. "+KhubeDrills.time(KhubeDrills.average(requireContext(),c.id)),14,fg));
+        panel.addView(text(KhubeDrills.count(requireContext(),c.id)+" réussis · "+KhubeDrills.failures(requireContext(),c.id)+" échecs",13,secondary));
+        new AlertDialog.Builder(requireContext()).setTitle(c.name).setView(panel).setNegativeButton(android.R.string.cancel,null)
+            .setPositiveButton("Entraîner",(d,w)->KhubeDrills.show(requireContext(),Collections.singletonList(c),false,()->{if(body!=null)render(true);})).show();
+    }
+    private void launch(boolean priority){
+        List<Case> pool=new ArrayList<>();boolean hasSelection=false;
+        for(Case c:cases)if(c.family.equals(family)&&selected.contains(c.id))hasSelection=true;
+        for(Case c:cases)if(c.family.equals(family)&&(priority|| (hasSelection?selected.contains(c.id):(filter==0||(filter==1&&!isLearned(c))||(filter==2&&isLearned(c))))))pool.add(c);
+        KhubeDrills.show(requireContext(),pool,priority,()->{if(body!=null)render(true);});
     }
     private void openTrainer(TrainerScrambler.TrainerSubset subset){Fragment p=getParentFragment();if(p instanceof TimerFragmentMain)((TimerFragmentMain)p).openKhubeTrainer(subset);}
     /** Original native isometric drawing from computed case facelets, no external art. */
