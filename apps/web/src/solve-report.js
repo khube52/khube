@@ -15,32 +15,25 @@ export function mountSolveReport(parent, solve) {
     select.onchange = render;
     render();
 }
-/** Persistent compact last-solve panel (same analyzer as history). */
+/** Persistent split panel. Missing movement data is never replaced with fake timing. */
 export function mountLastSolveSummary(parent, solve) {
     parent.replaceChildren();
-    if (!solve) {
-        parent.textContent = 'Aucun solve dans cette session.';
-        return;
-    }
     const total = document.createElement('div');
     total.className = 'split-total';
-    total.textContent = formatTime(solve.penalty === 'DNF' ? Infinity : solve.timeMs + (solve.penalty === '+2' ? 2000 : 0)) + (solve.penalty === '+2' ? ' +2' : '');
+    total.textContent = solve ? formatTime(solve.penalty === 'DNF' ? Infinity : solve.timeMs + (solve.penalty === '+2' ? 2000 : 0)) + (solve.penalty === '+2' ? ' +2' : '') : '—';
     parent.append(total);
-    const result = analyzeSolve(solve);
-    if (!result.ok) {
-        const p = document.createElement('p');
-        p.className = 'muted';
-        p.textContent = result.reason;
-        parent.append(p);
-        return;
-    }
-    const a = result.analysis, table = document.createElement('table');
+    const result = solve ? analyzeSolve(solve) : undefined;
+    const a = result?.ok ? result.analysis : undefined;
+    const labels = ['Croix', 'F2L', 'Paire 1', 'Paire 2', 'Paire 3', 'Paire 4', 'OLL', 'PLL'];
+    const colors = ['cross', 'f2l', 'pair1', 'pair2', 'pair3', 'pair4', 'oll', 'pll'];
+    const phases = a ? [a.cross, a.f2l, ...a.pairs, a.oll, a.pll] : [];
+    const table = document.createElement('table');
     table.className = 'split-table';
-    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + [a.cross, a.f2l, ...a.pairs, a.oll, a.pll].map(p => '<tr' + (p.colors ? ' class="split-pair"' : '') + '><th scope="row">' + p.label + '</th><td>' + (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) + '</td><td>' + (p.recognitionMs === null || p.moves === 0 ? '—' : '≈ ' + formatTime(p.recognitionMs)) + '</td><td>' + (p.tps === null ? '—' : (p.estimated ? '≈ ' : '') + p.tps.toFixed(1)) + '</td></tr>').join('') + '</tbody>';
+    table.innerHTML = '<thead><tr><th>Étape</th><th>Temps</th><th>Reconn.</th><th>TPS</th></tr></thead><tbody>' + labels.map((label, i) => { const p = phases[i]; return '<tr data-split="' + colors[i] + '"' + (i >= 2 && i <= 5 ? ' class="split-pair"' : '') + '><th scope="row">' + label + '</th><td>' + (p ? (p.estimated ? '≈ ' : '') + formatTime(p.timeMs) : '—') + '</td><td>' + (p && p.recognitionMs !== null && p.moves !== 0 ? '≈ ' + formatTime(p.recognitionMs) : '—') + '</td><td>' + (p && p.tps !== null ? (p.estimated ? '≈ ' : '') + p.tps.toFixed(1) : '—') + '</td></tr>'; }).join('') + '</tbody>';
     parent.append(table);
     const note = document.createElement('p');
     note.className = 'split-note';
-    note.textContent = 'Croix blanche · reconn. ≈ pause avant le premier mouvement de la phase, mouvement inclus. TPS moyen, hors pénalité.';
+    note.textContent = !solve ? 'En attente du premier solve.' : result && !result.ok ? result.reason : 'Croix blanche · reconn. ≈ intervalle avant le premier mouvement de la phase, mouvement inclus. TPS moyen, hors pénalité.';
     parent.append(note);
 }
 //# sourceMappingURL=solve-report.js.map

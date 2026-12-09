@@ -1,6 +1,6 @@
 import { interfaceMotion } from './panels.js';
 // Animate real elements before applying the existing focus layout. Keep the cube and clock fixed.
-const targets = '.header-nav,.mobile-secondary,.head-session,.scramble-block,.view-switch,.training-view-controls,.timer-status,#training-status,.timer-actions,.training-actions,#timer-hint,.training-top,.training-case-corner,.training-options, #last-solve-widget,#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#live-hint,#last-line,#metrics-widget .metric-card:not(:has(#live-tps,#free-tps)),.training-live>div:not(:has(#training-tps,#training-free-tps)),#rail-toggle,#training-stat-toggle,#notice';
+const targets = '.header-nav,.mobile-secondary,.head-session,.scramble-block,.view-switch,.training-view-controls,.timer-status,#training-status,.timer-actions,.training-actions,#timer-hint,.training-top,.training-case-corner,.training-options,#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#live-hint,#last-line,#metrics-widget .metric-card:not(:has(#live-tps,#free-tps)),.training-live>div:not(:has(#training-tps,#training-free-tps)),#rail-toggle,#training-stat-toggle,#notice';
 const states = new WeakMap();
 export function setFocusMotion(shell, active) {
     const previous = states.get(shell);
@@ -36,9 +36,6 @@ export function setFocusMotion(shell, active) {
             const start = opacity.get(el) ?? 0;
             state.animations.push(el.animate([{ opacity: start, ...(slide ? { transform: 'translateY(-5px)' } : {}) }, { opacity: 1, ...(slide ? { transform: 'translateY(0)' } : {}) }], { duration: panel ? 280 : 230, easing: 'ease-out' }));
         }
-        const report = shell.querySelector('#chrono-cfop:not([hidden])');
-        if (report?.getClientRects().length)
-            state.animations.push(report.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 280, easing: 'ease-out' }));
     }
 }
 //# sourceMappingURL=focus-motion.js.map

@@ -1046,3 +1046,41 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
 @media(max-width:1099px){#last-solve-widget{display:none}#last-solve-mobile{display:inline-flex;font-size:11px;align-items:center;padding:3px 6px}}
 @media(min-width:1100px){#last-solve-mobile{display:none!important}}
 @media(max-width:720px){#last-solve-mobile{min-height:25px;border:0;background:none;color:var(--muted)}}
+
+/* Always-present split panel; override general stat-widget positioning. */
+#page-timer #last-solve-widget{position:fixed;left:12px;top:76px;width:clamp(245px,23vw,340px);max-height:calc(100dvh - 90px);padding:12px 12px 18px;background:#141719;color:#f3f5f4;border:1px solid #343b3e;z-index:5;overflow:auto;--split-scale:1}
+#page-timer #last-solve-widget.floating-widget{position:fixed;width:clamp(245px,23vw,340px);background:#141719;color:#f3f5f4}
+#page-timer #last-solve-widget.sized-widget{width:var(--widget-width);height:var(--widget-height);max-width:calc(100vw - 16px);max-height:calc(100dvh - 62px);--split-scale:var(--widget-scale,1)}
+#page-timer #last-solve-widget .rail-head span{font-size:13px;color:#e5e9e7}
+#page-timer #last-solve-widget .rail-head button{color:#a6e2bd}
+#last-solve-widget .split-table{font-size:calc(12px * var(--split-scale));line-height:1.55}
+#last-solve-widget .split-table th,#last-solve-widget .split-table td{padding:5px 3px}
+#last-solve-widget .split-table thead th{font-size:calc(10px * var(--split-scale))}
+.split-table [data-split=cross]{--phase-color:#92baff}
+.split-table [data-split=f2l]{--phase-color:#61d5aa}
+.split-table [data-split=pair1]{--phase-color:#97dfb6}
+.split-table [data-split=pair2]{--phase-color:#6bcfc1}
+.split-table [data-split=pair3]{--phase-color:#a1e2db}
+.split-table [data-split=pair4]{--phase-color:#49b6a1}
+.split-table [data-split=oll]{--phase-color:#f6cb65}
+.split-table [data-split=pll]{--phase-color:#ed9fc4}
+.split-table tbody tr[data-split] th,.split-table tbody tr[data-split] td:nth-child(2){color:var(--phase-color)}
+.split-table tbody tr[data-split] th{border-left:3px solid var(--phase-color)}
+#solve-dialog-content .split-table{color:var(--ink);background:#171d1e}
+#solve-dialog-content .split-table td{color:#f3f4f6}
+#last-solve-widget .split-note{font-size:11px}
+.shell.practice-focus[data-page=timer] #last-solve-widget{display:block!important}
+@media(min-width:900px) and (max-width:1099px){#page-timer #last-solve-widget{display:block;width:220px;left:8px}#last-solve-mobile{display:none!important}}
+@media(max-width:899px){#page-timer #last-solve-widget,.shell.practice-focus[data-page=timer] #last-solve-widget{display:none!important}#last-solve-mobile{display:inline-flex!important}}
+
+#training-progress.training-progress{border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;margin:10px 0;gap:7px;min-width:0}
+.training-progress-heading{font-size:12px;font-weight:650;letter-spacing:.015em;color:var(--ink);margin-bottom:3px;text-align:left}
+#training-progress label{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px;width:100%;padding:0;font-size:12px}
+#training-progress input{flex:none;margin:0}
+@media(pointer:coarse){#training-hint{display:none!important}}
+
+/* Materials apply to both static faces and each animated cubie, without changing sticker colours. */
+html[data-cube-model=transparent] .cube-face,html[data-cube-model=transparent] .turn-cubie-face{background:transparent;border-color:transparent;backface-visibility:visible}
+html[data-cube-model=transparent] .cube-face .sticker,html[data-cube-model=transparent] .turn-cubie-face .sticker{box-shadow:inset 0 0 0 1px rgba(255,255,255,.30)}
+html[data-cube-model=white] .cube-face,html[data-cube-model=white] .turn-cubie-face{background:#e8e8e5;border-color:#dadad7}
+.cube-model-setting{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
