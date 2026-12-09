@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="khube_timer">Chrono</string>
+    <string name="khube_history">Historique</string>
+    <string name="khube_stats">Stats</string>
+    <string name="khube_training">Entraînement</string>
+</resources>
