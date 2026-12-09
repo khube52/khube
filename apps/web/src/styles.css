@@ -1225,3 +1225,6 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
 }
 
 @media(max-width:720px){#page-timer[data-mode=virtual] .stage .cube-viewport{flex:none}#page-timer[data-mode=virtual] .stage .view-switch{position:static;flex:none;margin-top:3px}#page-timer[data-mode=virtual] .stage{top:50dvh}#page-timer[data-mode=virtual] .timer-center .clock-block{z-index:5}#page-timer[data-mode=virtual] .timer-actions{margin-top:3px;gap:4px}#page-timer[data-mode=virtual] #virtual-mode{min-height:26px;padding:3px 8px;font-size:11px}}
+
+@media(min-width:900px){#page-timer #metrics-widget:not(.sized-widget) .rail-metrics{grid-auto-rows:min-content;align-content:start}}
+@media(max-width:720px){#page-timer #metrics-widget .rail-metrics{grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}#page-timer #metrics-widget .rail-metrics .metric-card{grid-column:span 2}#page-timer #metrics-widget .rail-metrics .metric-card:nth-child(n+4){grid-column:span 3}#page-timer #metrics-widget .rail-metrics .metric-card span{font-size:11px}}

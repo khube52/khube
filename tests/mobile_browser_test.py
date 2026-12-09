@@ -1,8 +1,16 @@
 """Run the real autonomous build in Chromium (touch + desktop), without fake assets."""
 import functools, http.server, os, pathlib, threading
 from playwright.sync_api import sync_playwright, expect
+from PIL import Image
 
 ROOT=pathlib.Path(__file__).resolve().parents[1]/'dist'
+for name,size in [('icon-192.png',192),('icon-512.png',512),('icon-maskable.png',512)]:
+    with Image.open(ROOT/name) as image:
+        assert image.size==(size,size)
+        rgb=image.convert('RGB')
+        assert rgb.getpixel((0,0))==(103,103,103),name
+        assert rgb.getpixel((size//2,size//2))==(255,7,11),name
+        rgb.load()
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -67,12 +75,14 @@ try:
         cdp.send('Input.dispatchTouchEvent',{'type':'touchMove','touchPoints':[{'x':x+40,'y':y}]})
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         expect(page.locator('#timer-status')).to_have_text('Prêt à résoudre')
+        clock_before=page.locator('#clock').bounding_box()
         # Tap an empty surface at the edge, not the clock or a button.
         page.touchscreen.tap(6,round(page.locator('#clock').bounding_box()['y']+20))
         expect(page.locator('.shell')).to_have_class(__import__('re').compile('practice-focus'))
         expect(page.locator('#metrics-widget')).to_be_hidden()
         expect(page.locator('#last-solve-widget')).to_be_hidden()
         rect=page.locator('#clock').bounding_box()
+        assert abs(rect['y']-clock_before['y'])<1.1,(rect,clock_before)
         cdp=page.context.new_cdp_session(page)
         cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':rect['x']+rect['width']/2,'y':rect['y']+rect['height']/2}]})
         expect(page.locator('.chrono-touch')).to_have_count(1)
@@ -83,6 +93,7 @@ try:
         expect(page.locator('[data-mobile-penalty="+2"]')).to_have_attribute('aria-pressed','true')
         page.locator('[data-mobile-penalty="DNF"]').tap()
         expect(page.locator('[data-mobile-penalty="DNF"]')).to_have_attribute('aria-pressed','true')
+        expect(page.locator('#last-line')).to_contain_text('Aucune résolution valide')
         page.locator('[data-mobile-penalty="none"]').tap()
         expect(page.locator('[data-mobile-penalty="none"]')).to_have_attribute('aria-pressed','true')
         nav('history')
@@ -99,6 +110,23 @@ try:
         expect(page.locator('#page-timer')).to_have_attribute('data-inspecting','false')
         page.locator('#clock').tap()
         expect(page.locator('#mobile-penalties')).to_be_visible()
+        nav('settings')
+        page.locator('#instant-tps-enabled').check()
+        page.locator('#inspection-enabled').uncheck()
+        nav('timer')
+        expect(page.locator('#chrono-inspection')).not_to_be_checked()
+        assert page.locator('#instant-tps').evaluate("e=>{const r=e.getBoundingClientRect();return r.width<100&&getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)'&&r.right>=innerWidth-15}")
+        page.locator('#focus-toggle').click()
+        page.locator('#virtual-mode').tap()
+        expect(page.locator('#move-buttons .move-prime button')).to_have_count(7)
+        assert page.locator('#move-buttons .move-prime').evaluate("e=>e.getBoundingClientRect().right<document.querySelector('#move-buttons .move-normal').getBoundingClientRect().left")
+        assert page.locator('#move-buttons [data-move=R]').evaluate('e=>e.getBoundingClientRect().height>=32')
+        page.locator('#move-buttons [data-move=R]').tap()
+        expect(page.locator('#timer-status')).to_have_text('Résolution en cours')
+        page.locator('#clock').tap()
+        expect(page.locator('#clock')).to_have_text('DNF')
+        page.locator('#virtual-mode').tap()
+        page.locator('#chrono-inspection').check()
         nav('settings')
         page.reload()
         expect(page.locator('#inspection-enabled')).to_be_checked()
@@ -154,6 +182,35 @@ try:
         expect(desktop.locator('#solve-detail-dialog')).to_be_visible()
         desktop.locator('#solve-detail-close').click()
         expect(desktop.locator('#solve-detail-dialog')).to_be_hidden()
+        # Delete by details, and by the quick action in the recap.
+        desktop.locator('#chrono-inspection').check()
+        desktop.locator('#new-scramble').click()
+        desktop.locator('#clock').click()
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#page-timer')).to_have_attribute('data-inspecting','true')
+        expect(desktop.locator('.shell')).to_have_class(__import__('re').compile('practice-focus'))
+        desktop.keyboard.press('Space')
+        desktop.wait_for_timeout(100)
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#timer-status')).to_have_text('Résolution terminée')
+        expect(desktop.locator('.solve-complete-feedback')).to_have_count(0)
+        desktop.locator('#last-solve-open').click()
+        desktop.once('dialog',lambda dialog:dialog.accept())
+        desktop.locator('#solve-dialog-content [data-delete]').click()
+        expect(desktop.locator('#solve-detail-dialog')).to_be_hidden()
+        expect(desktop.locator('[data-recent-solve]')).to_have_count(1)
+        desktop.once('dialog',lambda dialog:dialog.accept())
+        desktop.locator('#last-solve-delete').click()
+        expect(desktop.locator('[data-recent-solve]')).to_have_count(0)
+        expect(desktop.locator('#last-solve-delete')).to_be_disabled()
+        desktop.locator('#chrono-inspection').uncheck()
+        # Restore a baseline time for the existing delta assertion.
+        desktop.locator('#new-scramble').click()
+        desktop.locator('#clock').click()
+        desktop.keyboard.press('Space')
+        desktop.wait_for_timeout(100)
+        desktop.keyboard.press('Space')
+        expect(desktop.locator('#timer-status')).to_have_text('Résolution terminée')
         desktop.locator('[data-nav=settings]').click()
         desktop.locator('#slice-scrambles').check()
         desktop.locator('#instant-tps-enabled').check()
@@ -200,6 +257,11 @@ try:
         expect(desktop.locator('#training-status')).to_have_text('Exécution en cours')
         desktop.keyboard.press('Space')
         expect(desktop.locator('#training-status')).to_have_text('Terminé !')
+        desktop.locator('#training-source').select_option('virtual')
+        expect(desktop.locator('#training-turns [data-training-turn=M]')).to_be_visible()
+        desktop.locator('#training-turns [data-training-turn=M]').click()
+        expect(desktop.locator('#training-status')).to_have_text('Exécution en cours')
+        desktop.keyboard.press('Space')
         desktop.locator('#training-back').click()
         expect(desktop.locator('[data-learning-status=mastered]')).to_have_count(1)
         desktop.locator('[data-nav=cube]').click()

@@ -13,7 +13,7 @@ export function resizeWidget(start:WidgetSize,dx:number,dy:number,axis:'x'|'y'|'
 /** Fit a grid to both dimensions, not to the path the pointer took. Keep text readable
  * in very small windows; the content area can scroll vertically when necessary. */
 export function fitWidget(kind:'metrics'|'recent',width:number,height:number):{scale:number;columns:number}{
- const metrics=kind==='metrics',count=metrics?5:5,maxColumns=metrics?3:5;
+ const metrics=kind==='metrics',count=5,maxColumns=metrics?3:5;
  const innerWidth=Math.max(1,width-24),innerHeight=Math.max(1,height-(metrics?100:60));
  const cellWidth=metrics?122:72,cellHeight=metrics?43:25,gap=metrics?7:5;
  let best={scale:0,columns:1};
