@@ -935,3 +935,14 @@ html[data-background=aurora] body:before{filter:blur(var(--wallpaper-blur,0px))}
  #page-timer[data-mode=virtual] .timer-center .cube-viewport{--size:clamp(44px,calc(min(9dvh,21vw)*var(--cube-scale)),min(24vw,12dvh))}
  #page-timer #timer-hint{display:none}
 }
+
+
+/* Mobile quick penalties only operate on the solve just recorded by the shared timer. */
+#mobile-penalties{display:none}
+@media(max-width:720px){
+ .shell main{overflow-x:clip}
+ #mobile-penalties:not([hidden]){display:flex;justify-content:center;align-items:center;gap:6px;margin:4px 0}
+ #mobile-penalties button{padding:4px 10px;min-height:30px;font:inherit;font-size:12px;border:0;border-radius:7px;background:var(--surface);color:var(--ink);touch-action:manipulation}
+ #mobile-penalties button[aria-pressed=true]:not([data-mobile-penalty=none]){background:var(--accent-soft);color:var(--accent)}
+ .shell.practice-focus #mobile-penalties{display:none!important}
+}

@@ -1,0 +1,55 @@
+name: Android preview
+on:
+  push:
+    branches: ['mobile/capacitor']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile shared web app and run existing unit tests
+        run: |
+          npm install --global typescript@5.8.3
+          rm -rf dist
+          npm test
+      - name: Browser acceptance
+        run: |
+          python -m pip install playwright pillow
+          python -m playwright install --with-deps chromium
+          export CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python tests/mobile_browser_test.py
+          python tests/navigation_geometry_browser_test.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Prepare native shell with bundled assets
+        working-directory: mobile
+        run: |
+          npm install --no-audit --no-fund
+          if [ ! -d android ]; then npm run android:add; fi
+          npm run android:sync
+          python brand.py
+          test -f android/app/src/main/assets/public/index.html
+          test -f android/app/src/main/assets/public/apps/web/src/main.js
+      - name: Assemble debug APK
+        working-directory: mobile/android
+        run: bash gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: khube-mobile-debug
+          path: mobile/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
