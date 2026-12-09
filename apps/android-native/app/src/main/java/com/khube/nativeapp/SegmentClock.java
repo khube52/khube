@@ -5,9 +5,10 @@ import android.widget.TextView;
 
 /** Native seven-segment digits; normal text remains available to accessibility services. */
 final class SegmentClock extends TextView{
- private final boolean digital;private final Paint p=new Paint(3);
+ private boolean digital;private final Paint p=new Paint(3);
  private static final int[] MASK={63,6,91,79,102,109,125,7,127,111};
  SegmentClock(Context c,boolean digital){super(c);this.digital=digital;}
+ void setDigital(boolean d){digital=d;invalidate();}
  @Override protected void onDraw(Canvas c){String s=getText().toString();if(!digital||!s.matches("[0-9:.]+")){super.onDraw(c);return;}
  float units=0;for(char ch:s.toCharArray())units+=Character.isDigit(ch)?1:.35f;float h=Math.min(getHeight()*.78f,getTextSize()*1.04f),w=Math.min(h*.58f,getWidth()/Math.max(1,units));float x=(getWidth()-w*units)/2,y=(getHeight()-h)/2;
  p.setColor(getCurrentTextColor());p.setStrokeWidth(Math.max(2,w*.11f));p.setStrokeCap(Paint.Cap.ROUND);
