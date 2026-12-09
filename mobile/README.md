@@ -15,3 +15,7 @@ Native BLE, permissions, native import/export, lifecycle, wake lock, data migrat
 No iOS platform has been generated yet. All native integration must stay behind platform adapters. Do not copy the retired Android projects.
 
 The visible brand and packages are Tracube. The historical IndexedDB and localStorage keys, application ID, and repository URL are kept for compatibility. The inspection setting is part of version-1 JSON backups; old snapshots default to disabled. The repository and public site URL require a separate migration if renamed.
+
+## Bluetooth Android
+
+The native-only adapter is bundled before Capacitor sync. It uses the official Capacitor Community BLE plugin for device selection, permissions, GATT discovery, notifications, and writes. On Android the device address is provided to the common GAN decoder; browsers instead use advertisement manufacturer data and a manual fallback. The adapter does not replace the GAN protocol. Real hardware and reconnect behaviour still require validation. Native bridge files are deliberately not part of the public website build.

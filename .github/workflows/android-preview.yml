@@ -53,6 +53,8 @@ jobs:
           python brand.py
           test -f android/app/src/main/assets/public/index.html
           test -f android/app/src/main/assets/public/apps/web/src/main.js
+          test -f android/app/src/main/assets/public/tracube-native-ble.js
+          grep -q tracube-native-ble.js android/app/src/main/assets/public/index.html
       - name: Assemble debug APK
         working-directory: mobile/android
         run: bash gradlew --no-daemon assembleDebug
