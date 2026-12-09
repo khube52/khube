@@ -120,7 +120,7 @@ with sync_playwright() as p:
     assert not page.locator('#training-custom').is_visible()
     page.locator('.training-disclosure summary').first.click();expect(page.locator('#training-custom')).to_be_visible();page.locator('.training-disclosure summary').first.click()
     page.locator('.training-history-details summary').click();expect(page.locator('.training-attempt').first).to_be_visible();page.locator('.training-history-details summary').click()
-    page.locator('#training-progress').check();page.wait_for_function('savedSnapshot.training.preferences["f2l-1"].status==="mastered"');assert not errors,errors
+    page.locator('#training-progress input[value=mastered]').check();page.wait_for_function('savedSnapshot.training.preferences["f2l-1"].status==="mastered"');assert not errors,errors
     for width,height in [(1366,650),(1920,900),(1024,600),(390,844)]:
         page.set_viewport_size({'width':width,'height':height})
         layout=page.evaluate("""()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {main:r('main').right,aside:r('.training-algorithms').right,workspace:r('#page-training').right,scroll:document.documentElement.scrollWidth,w:innerWidth}}""")
