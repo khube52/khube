@@ -26,4 +26,14 @@ function rotate(v:Vec,axis:number,dir:number):Vec {const [x,y,z]=v;switch(axis){
 export function moveSpec(raw:string){const m=normalizeMove(raw);const base=m.replace(/[2']$/,'');const [axis,layers,dir]=spec[base]!;return {axis,layers,dir:dir*(m.endsWith("'")?-1:1),turns:m.endsWith('2')?2:1};}
 export function applyMove(state:CubeState,raw:string):CubeState {const {axis,layers,dir,turns}=moveSpec(raw);return state.map(s=>{if(!layers.includes(s.p[axis]!))return s;let {p,n}=s;for(let i=0;i<turns;i++){p=rotate(p,axis,dir);n=rotate(n,axis,dir);}return {...s,p,n};});}
 export function applyAlg(state:CubeState, moves:readonly string[]):CubeState {return moves.reduce(applyMove,state);}
-export function randomTurns(count=25):string[]{const result:string[]=[];let lastAxis=-1;for(let i=0;i<count;i++){const candidates=FACES.filter(f=>moveSpec(f).axis!==lastAxis);const f=candidates[Math.floor(Math.random()*candidates.length)]!;lastAxis=moveSpec(f).axis;result.push(f+['',"'",'2'][Math.floor(Math.random()*3)]!);}return result;}
+export function randomTurns(count=25,includeSlices=false):string[]{const result:string[]=[];let lastAxis=-1;for(let i=0;i<count;i++){const candidates=(includeSlices?[...FACES,'M']:FACES).filter(f=>moveSpec(f).axis!==lastAxis);const f=candidates[Math.floor(Math.random()*candidates.length)]!;lastAxis=moveSpec(f).axis;result.push(f+['',"'",'2'][Math.floor(Math.random()*3)]!);}return result;}
+
+/** Restore the canonical center orientation after slices, wide moves or rotations. */
+const centerKey=(s:CubeState)=>FACES.map(f=>faceColor(s,f,1,1)).join('');
+const centerHome=FACES.join('');
+let orientations:Map<string,string[]>|undefined;
+export function canonicalCenters(state:CubeState):CubeState{
+ const key=centerKey(state);if(key===centerHome)return state;
+ if(!orientations){orientations=new Map();const queue=[{s:solved(),path:[] as string[]}];for(let i=0;i<queue.length;i++){const {s,path}=queue[i]!;const k=centerKey(s);if(orientations.has(k))continue;orientations.set(k,inverse(path));for(const m of ['x','y','z'])queue.push({s:applyMove(s,m),path:[...path,m]});}}
+ const path=orientations.get(key);if(!path)throw Error('Invalid center orientation');return applyAlg(state,path);
+}

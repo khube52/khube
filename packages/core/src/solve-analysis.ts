@@ -1,4 +1,4 @@
-import {applyMove,applyAlg,parseAlg,signature,solved,FACES,COLORS,type Face,type CubeState,type Vec} from './cube.js';
+import {applyMove,applyAlg,parseAlg,signature,solved,FACES,COLORS,canonicalCenters,type Face,type CubeState,type Vec} from './cube.js';
 import type {Solve} from './timer.js';
 export const faceNames:Record<Face,string>={U:'blanc',D:'jaune',F:'vert',B:'bleu',R:'rouge',L:'orange'};
 const equal=(a:Vec,b:Vec)=>a.every((v,i)=>v===b[i]);
@@ -8,7 +8,7 @@ const reference=solved();
 const solvedKey=signature(reference);
 const outer=/^[URFDLB](?:2|')?$/;
 export type Split={label:string;from:number;to:number;timeMs:number;moves:number;tps:number|null;recognitionMs:number|null;recognitionEstimated:boolean;estimated:boolean;colors?:readonly Face[]};
-export type Analysis={cross:Split;f2l:Split;pairs:Split[];oll:Split;pll:Split;totalMs:number;estimated:boolean;precompleted:number};
+export type Analysis={crossFace:Face;cross:Split;f2l:Split;pairs:Split[];oll:Split;pll:Split;totalMs:number;estimated:boolean;precompleted:number};
 export type AnalysisResult={ok:true;analysis:Analysis}|{ok:false;reason:string};
 /** Ordered CFOP state checkpoints. Later algorithms may temporarily disrupt earlier phases.
  * Pair checkpoints are inferred only within the F2L interval, when the cross is intact.
@@ -17,7 +17,7 @@ export function analyzeSolve(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'
  if(s.source==='manual'||!s.moves.length)return {ok:false,reason:'Aucun flux de mouvements exploitable.'};
  if(s.penalty==='DNF')return {ok:false,reason:'Résolution DNF : rapport CFOP non calculé.'};
  try{
- const scramble=parseAlg(s.scramble);if(!scramble.every(m=>outer.test(m))||!s.moves.every(m=>outer.test(m.move)))return {ok:false,reason:'Les rotations de référentiel et tranches ne sont pas prises en charge pour cette analyse.'};
+ const scramble=parseAlg(s.scramble);
  if(!Number.isFinite(s.timeMs)||s.timeMs<0||s.moves.some((m,i)=>!Number.isFinite(m.tMs)||m.tMs<0||m.tMs>s.timeMs+1||(i>0&&m.tMs<s.moves[i-1]!.tMs)))return {ok:false,reason:'Horodatages incohérents.'};
  const axis=norm[cross],sides=FACES.filter(f=>dot(norm[f],axis)===0),last=FACES.find(f=>dot(norm[f],axis)===-1)!;
  const isEdge=(p:Vec)=>p.filter(v=>v!==0).length===2;
@@ -26,9 +26,9 @@ export function analyzeSolve(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'
  const exact=(state:CubeState,target:CubeState)=>target.every(t=>state.some(s=>s.color===t.color&&equal(s.p,t.p)&&equal(s.n,t.n)));
  const predicates=[(state:CubeState)=>exact(state,crossStickers),...slots.map(slot=>(state:CubeState)=>exact(state,slot.stickers)),(state:CubeState)=>state.filter(t=>equal(t.n,norm[last])).every(t=>t.color===last)];
  let state=applyAlg(reference,scramble);const checkpoints:boolean[][]=[];
- const inspect=()=>checkpoints.push(predicates.map(p=>p(state)));
+ const inspect=()=>{const normalized=canonicalCenters(state);checkpoints.push(predicates.map(p=>p(normalized)));};
  inspect();s.moves.forEach(m=>{state=applyMove(state,m.move);inspect();});
- if(signature(state)!==solvedKey)return {ok:false,reason:'La relecture ne se termine pas sur un cube résolu : historique incomplet ou divergent.'};
+ if(signature(canonicalCenters(state))!==solvedKey)return {ok:false,reason:'La relecture ne se termine pas sur un cube résolu : historique incomplet ou divergent.'};
  const crossEnd=checkpoints.findIndex(c=>c[0]);
  const f2lEnd=checkpoints.findIndex((c,i)=>i>=crossEnd&&c.slice(0,5).every(Boolean));
  const ollEnd=checkpoints.findIndex((c,i)=>i>=f2lEnd&&c.every(Boolean));
@@ -41,7 +41,7 @@ export function analyzeSolve(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'
  let cursor=crossEnd;
  const sorted=slots.map((slot,i)=>({slot,index:pairMilestones[i]!})).sort((a,b)=>a.index-b.index);
  const pairs=sorted.map(({slot,index},i)=>{const next=i===3?f2lEnd:Math.max(cursor,index);const r=split('Paire '+(i+1),cursor,next,slot.colors);cursor=next;return r;});
- const result:Analysis={cross:split('Croix',0,crossEnd),f2l:split('F2L',crossEnd,f2lEnd),pairs,oll:split('OLL',f2lEnd,ollEnd),pll:split('PLL',ollEnd,end,undefined,true),totalMs:s.timeMs,estimated:s.moves.some(m=>m.estimated),precompleted:sorted.filter(p=>p.index<=crossEnd).length};
+ const result:Analysis={crossFace:cross,cross:split('Croix',0,crossEnd),f2l:split('F2L',crossEnd,f2lEnd),pairs,oll:split('OLL',f2lEnd,ollEnd),pll:split('PLL',ollEnd,end,undefined,true),totalMs:s.timeMs,estimated:s.moves.some(m=>m.estimated),precompleted:sorted.filter(p=>p.index<=crossEnd).length};
  return {ok:true,analysis:result};
  }catch{return {ok:false,reason:'Notation ou état du cube non exploitable.'};}
 }
