@@ -12,7 +12,7 @@ import {setupPlanner} from './route-planner.js';
 import {mountSolveReport,mountLastSolveSummary} from './solve-report.js';
 import {TrainingUI} from './training-ui.js';
 import {applyAlg, inverse, isSolved, parseAlg, randomTurns, solved, type CubeState} from '../../../packages/core/src/cube.js';
-import {average,effective,formatTime,sessionMoments,turnsPerSecond,singleImprovement,Timer,Inspection,type Solve,type Penalty} from '../../../packages/core/src/timer.js';
+import {average,effective,formatTime,sessionMoments,singleImprovement,Timer,Inspection,type Solve,type Penalty} from '../../../packages/core/src/timer.js';
 import {VirtualCube} from '../../../packages/devices/src/adapter.js';
 import {LocalStore,defaults,validateSnapshot,exportCsv,appearanceDefaults,validateAppearance,type Appearance,type AppearancePreset,soundDefaults,validateAudio} from '../../../packages/storage/src/db.js';
 import {ganCipher,ganHistoryCommand,ganBatteryCommand,ganResetCommand,ganStateCommand,decodeGan4,GanOrientation} from '../../../packages/devices/src/gan4.js';

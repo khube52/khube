@@ -1138,3 +1138,9 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
 #instant-tps span{font-size:10px;color:var(--muted)}#instant-tps strong{font-family:var(--clock-font);font-size:22px}
 @media(max-height:640px) and (min-width:900px){#last-solve-widget .split-table th,#last-solve-widget .split-table td{padding-top:2px;padding-bottom:2px}#last-solve-widget .split-note{display:none}}
 @media(max-width:720px){#instant-tps{bottom:calc(65px + env(safe-area-inset-bottom,0px));right:8px}#page-timer .rail-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+.training-catalog-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
+.training-catalog-actions .training-bulk{margin:0;justify-content:flex-end;flex:1}
+.training-catalog-actions #training-random{flex:0 0 auto}
+@media(min-width:900px){#page-training[data-detail=true] #training-case-head{position:fixed;left:12px;bottom:12px;transform:none}}
+@media(max-width:720px){.training-catalog-actions{align-items:stretch;flex-direction:column}.training-catalog-actions .training-bulk{justify-content:flex-start}}

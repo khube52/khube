@@ -6,7 +6,6 @@ const dot=(a:Vec,b:Vec)=>a.reduce((sum,v,i)=>sum+v*b[i]!,0);
 const norm:Record<Face,Vec>={U:[0,1,0],D:[0,-1,0],F:[0,0,1],B:[0,0,-1],R:[1,0,0],L:[-1,0,0]};
 const reference=solved();
 const solvedKey=signature(reference);
-const outer=/^[URFDLB](?:2|')?$/;
 export type Split={label:string;from:number;to:number;timeMs:number;moves:number;tps:number|null;recognitionMs:number|null;recognitionEstimated:boolean;estimated:boolean;colors?:readonly Face[]};
 export type Analysis={crossFace:Face;cross:Split;f2l:Split;pairs:Split[];oll:Split;pll:Split;totalMs:number;estimated:boolean;precompleted:number};
 export type AnalysisResult={ok:true;analysis:Analysis}|{ok:false;reason:string};
@@ -46,3 +45,15 @@ export function analyzeSolve(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'
  }catch{return {ok:false,reason:'Notation ou état du cube non exploitable.'};}
 }
 export function splitColor(face:Face){return COLORS[face];}
+
+/** Earliest aligned cross, with earliest F2L as tie-breaker. A tied starting face is ambiguous. */
+const autoCache=new WeakMap<object,{key:string;result:AnalysisResult;ambiguous:boolean}>();
+export function analyzeAutomatic(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'penalty'>):AnalysisResult{
+ const key=s.penalty+':'+s.timeMs+':'+s.moves.length+':'+s.scramble;
+ const cached=autoCache.get(s);if(cached?.key===key)return cached.result;
+ const white=analyzeSolve(s,'U');if(!white.ok){autoCache.set(s,{key,result:white,ambiguous:false});return white;}
+ const options=FACES.map(f=>f==='U'?white:analyzeSolve(s,f)).filter((r):r is Extract<AnalysisResult,{ok:true}>=>r.ok).sort((a,b)=>a.analysis.cross.to-b.analysis.cross.to||a.analysis.f2l.to-b.analysis.f2l.to);
+ const result=options[0]??white;const ambiguous=options.length>1&&options[1]!.analysis.cross.to===result.analysis.cross.to&&options[1]!.analysis.f2l.to===result.analysis.f2l.to;
+ autoCache.set(s,{key,result,ambiguous});return result;
+}
+export function automaticCrossCertain(s:Pick<Solve,'source'|'scramble'|'moves'|'timeMs'|'penalty'>):Face|null{const r=analyzeAutomatic(s);return r.ok&&!autoCache.get(s)?.ambiguous?r.analysis.crossFace:null;}
