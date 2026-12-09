@@ -14,7 +14,7 @@ export const ACHIEVEMENTS=[
 ] as const;
 export function achievements(solves:readonly Solve[],training?:TrainingData,events:AchievementEvents={}){const timed=ACHIEVEMENTS.map(a=>{const first=[...solves].filter(s=>s.timeMs>0&&effective(s)<a.limit).sort((a,b)=>a.date.localeCompare(b.date))[0];return {...a,unlocked:!!first,date:first?.date??null};});const ids=Array.from({length:41},(_,i)=>['','-fl','-bl','-br'].map(suffix=>'f2l-'+(i+1)+suffix)).flat();const count=ids.filter(id=>training?.preferences[id]?.status==='mastered').length;const valid=solves.filter(s=>s.timeMs>0&&Number.isFinite(effective(s))).sort((a,b)=>a.date.localeCompare(b.date));const usage=[{n:10,name:'Premiers tours'},{n:50,name:'Cube régulier'},{n:100,name:'Centurion'},{n:250,name:'Deux cent cinquante'},{n:500,name:'Demi-millier'},{n:1000,name:'Millénaire'}].map(({n,name})=>({id:'solves'+n,name,description:'Enregistrer '+n+' résolutions valides ('+Math.min(valid.length,n)+'/'+n+').',limit:Infinity,unlocked:valid.length>=n,date:valid[n-1]?.date??null}));return [...timed,...usage,...specialAchievements(valid,training,events),{id:'majorant',name:'Majorant',description:'Maîtriser les 41 cas F2L dans les quatre slots ('+count+'/164).',limit:Infinity,unlocked:count===164,date:null}];}
 
-export type AchievementEvents={flower?:string};
+export type AchievementEvents={flower?:string;cubeception?:string};
 type Special={id:string;name:string;description:string;limit:number;unlocked:boolean;date:string|null;hidden?:boolean};
 const opposite:Record<Face,Face>={U:'D',D:'U',R:'L',L:'R',F:'B',B:'F'};
 const axis:Record<Face,Vec>={U:[0,1,0],D:[0,-1,0],R:[1,0,0],L:[-1,0,0],F:[0,0,1],B:[0,0,-1]};
@@ -68,7 +68,7 @@ function specialAchievements(valid:readonly Solve[],training:TrainingData|undefi
  const hSolve=observed.find(x=>x.e.h)?.s.date??null;const hTraining=training?.attempts.filter(a=>['pll-H','2pll-H'].includes(a.caseId)&&a.success&&a.verified&&!a.timeEstimated&&a.timeMs!==null&&a.timeMs>0&&a.timeMs<1000).sort((a,b)=>a.date.localeCompare(b.date))[0]?.date??null;
  const h=[hSolve,hTraining].filter((d):d is string=>!!d).sort()[0]??null;
  const mastered=['Ga','Gb','Gc','Gd','Aa','Ab','Na','Nb'].every(p=>training?.preferences['pll-'+p]?.status==='mastered');
- const flower=events.flower??observed.find(x=>x.e.flower)?.s.date??null;
+ const flower=events.flower??observed.find(x=>x.e.flower)?.s.date??null;const cubeception=events.cubeception??first(s=>matchesCubeceptionSuffix((s.moves??[]).map(m=>m.move)));
  return [
  fromDate('beyond-limits','Au-delà des limites','Exécuter une H-perm vérifiée en moins d’une seconde.',h),
  fromDate('colorblind','colorblind','Résoudre avec une croix initiale identifiée sur chacune des six couleurs ('+crosses.size+'/6).',colorblind),
@@ -78,6 +78,18 @@ function specialAchievements(valid:readonly Solve[],training:TrainingData|undefi
  fromDate('pi-tps','circle gets the square','Obtenir un TPS moyen affiché de 3.14.',first(s=>rate(s).toFixed(2)==='3.14'),true),
  fromDate('f2l-master','F2L master','Insérer une paire F2L assemblée dans un mauvais slot dix fois ('+Math.min(wrong,10)+'/10).',wrongDate,true),
  {id:'gan-master',name:'GAN',description:'Maîtriser les quatre G-perms, les deux A-perms et les deux N-perms.',limit:Infinity,unlocked:mastered,date:null,hidden:true},
- fromDate('bouquet','Un joli bouquet','Former une fleur de quatre arêtes autour du centre opposé.',flower,true)
+ fromDate('bouquet','Un joli bouquet','Former une fleur de quatre arêtes autour du centre opposé.',flower,true),
+ fromDate('cubeception','Cubeception','Exécuter le motif cube dans un cube (ou cube dans un cube dans un cube) en derniers mouvements.',cubeception,true)
  ];
 }
+
+/** Recognition is based on the most recent contiguous turns, not the entire solve.
+ * Half turns from BLE may arrive as two identical quarter turns. Whole-cube orientations
+ * are equivalent for outer-face sequences. Pattern references: https://kubixel.com/en/patterns/
+ */
+const cubeceptionPatterns=["F L F U' R U F2 L2 U' L' B D' B' L2 U","U' L' U' F' R2 B' R F U B2 U B' L U' F U R F'"];
+function compactTurns(moves:readonly string[]):string[]{const stack:{face:string;n:number}[]=[];for(const m of moves){if(!/^[URFDLB](?:2|')?$/.test(m)){stack.length=0;continue;}const face=m[0]!,n=m.endsWith('2')?2:m.endsWith("'")?3:1;const last=stack.at(-1);if(last?.face===face){last.n=(last.n+n)%4;if(last.n===0)stack.pop();}else stack.push({face,n});}return stack.map(({face,n})=>face+(n===2?'2':n===3?"'":''));}
+const orientationMaps=()=>{const out:Record<string,string>[]=[];const queue=[solved()];const seen=new Set<string>();for(let i=0;i<queue.length;i++){const state=queue[i]!;const key=FACES.map(f=>faceColor(state,f,1,1)).join('');if(seen.has(key))continue;seen.add(key);out.push(Object.fromEntries(FACES.map((f,j)=>[f,key[j]!])));for(const move of ['x','y','z'])queue.push(applyMove(state,move));}return out;};
+const rotatedPatterns=new Map<number,Set<string>>();
+for(const pattern of cubeceptionPatterns){const p=pattern.split(' ');for(const map of orientationMaps()){const moves=compactTurns(p.map(m=>map[m[0]!]!+m.slice(1)));let values=rotatedPatterns.get(moves.length);if(!values){values=new Set();rotatedPatterns.set(moves.length,values);}values.add(moves.join(' '));}}
+export function matchesCubeceptionSuffix(moves:readonly string[]):boolean{const recent=compactTurns(moves.slice(-48));for(const [length,keys] of rotatedPatterns){if(recent.length>=length&&keys.has(recent.slice(-length).join(' ')))return true;}return false;}

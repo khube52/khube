@@ -1,3 +1,4 @@
+import {canonicalCenters} from './cube.js';
 import {applyAlg,applyMove,faceColor,FACES,inverse,parseAlg,signature,solved,type CubeState,type Face} from './cube.js';
 export type Family='F2L'|'OLL'|'PLL'|'2-look OLL'|'2-look PLL';
 export type Goal='pair'|'orientation'|'permutation'|'edges'|'corners';
@@ -7,7 +8,7 @@ export const slotLabels:Record<F2LSlot,string>={FR:'Avant droit',FL:'Avant gauch
 export type AlgCase={slot?:F2LSlot;id:string;name:string;family:Family;goal:Goal;group:string;algorithms:string[];setup:string[];state:CubeState};
 // All catalogue notation is yellow up / green front (z2 from the GAN frame).
 const frameMap:Record<string,string>={U:'D',D:'U',R:'L',L:'R',F:'F',B:'B'};
-export const displayTurn=(m:string)=>frameMap[m[0]!]!+m.slice(1);
+export const displayTurn=(m:string)=>m[0]==='M'?(m.endsWith('2')?'M2':m.endsWith("'")?'M':"M'"):frameMap[m[0]!]!+m.slice(1);
 // Setup notation is a presentation frame only; all GAN moves and case states stay in the native colour frame.
 export type SetupFrame='white'|'yellow';
 export const setupTurn=(move:string,frame:SetupFrame):string=>frame==='yellow'?displayTurn(move):move;
@@ -22,7 +23,7 @@ export const pairSolved=(s:CubeState)=>s.filter(t=>t.p[0]===-1&&t.p[1]>=0&&t.p[2
 export const firstLayers=(s:CubeState)=>s.filter(t=>t.p[1]>=0).every(t=>t.color===faceAt(t.n));
 export const oriented=(s:CubeState)=>Array.from({length:9},(_,i)=>faceColor(s,'D',Math.floor(i/3),i%3)==='D').every(Boolean);
 export function goalReached(s:CubeState,goal:Goal):boolean{if(goal==='permutation')return exact(s);if(goal==='pair')return pairSolved(s)&&firstLayers(s);if(!firstLayers(s))return false;if(goal==='orientation')return oriented(s);if(goal==='edges')return [1,3,5,7].every(i=>faceColor(s,'D',Math.floor(i/3),i%3)==='D');return oriented(s)&&['','D','D2',"D'"].some(m=>{const a=m?applyMove(s,m):s;return a.filter(t=>t.p[1]===-1&&Math.abs(t.p[0])===1&&Math.abs(t.p[2])===1).every(t=>t.color===faceAt(t.n));});}
-export function caseGoalReached(s:CubeState,c:AlgCase){return c.goal==='pair'?firstLayers(s):goalReached(s,c.goal);}
+export function caseGoalReached(s:CubeState,c:AlgCase){const state=canonicalCenters(s);return c.goal==='pair'?firstLayers(state):goalReached(state,c.goal);}
 const orientationKey=(s:CubeState)=>{const a=applyMove(s,'z2');return a.filter(t=>t.color==='D').map(t=>`${t.p.join(',')}:${t.n.join(',')}`).sort().join(';');};
 export function ollKey(s:CubeState){return ['','D','D2',"D'"].map(m=>orientationKey(m?applyMove(s,m):s)).sort()[0]!;}
 // Canonical PLL orbit under pre/post AUF (top-layer alignment).

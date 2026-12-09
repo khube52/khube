@@ -1223,3 +1223,5 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
  #page-timer[data-mode=virtual] #move-panel{top:33dvh}
  #page-timer[data-mode=virtual] #move-buttons button{min-height:clamp(29px,4.9dvh,34px)}
 }
+
+@media(max-width:720px){#page-timer[data-mode=virtual] .stage .cube-viewport{flex:none}#page-timer[data-mode=virtual] .stage .view-switch{position:static;flex:none;margin-top:3px}#page-timer[data-mode=virtual] .stage{top:50dvh}#page-timer[data-mode=virtual] .timer-center .clock-block{z-index:5}#page-timer[data-mode=virtual] .timer-actions{margin-top:3px;gap:4px}#page-timer[data-mode=virtual] #virtual-mode{min-height:26px;padding:3px 8px;font-size:11px}}
