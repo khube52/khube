@@ -56,6 +56,8 @@ export function caseProbability(c:AlgCase):{numerator:number;denominator:number;
  const source='https://cubedojang.com/learn/case-frequency/';
  if(c.family==='OLL'){const n=Number(c.id.split('-')[1]);return {numerator:1,denominator:n===20?216:[1,21,55,56,57].includes(n)?108:54,source};}
  if(c.family==='PLL'){const n=c.id.slice(4);return {numerator:1,denominator:['H','Na','Nb'].includes(n)?72:['E','Z'].includes(n)?36:18,source};}
+ if(c.family==='2-look OLL'){const source='https://www.cuberpal.com/blog/two-look-oll';const n=c.id.match(/^2oll-edge-([123])$/);if(n)return {numerator:[2,4,1][Number(n[1])-1]!,denominator:8,source};return {numerator:c.id==='2oll-21'?2:4,denominator:27,source};}
+ if(c.family==='2-look PLL'){const source='https://easyrubic.com/en/blog/2-look-pll-algorithms';const values:Record<string,[number,number]>={'2pll-T':[2,3],'2pll-Y':[1,6],'2pll-Ua':[1,3],'2pll-Ub':[1,3],'2pll-Z':[1,6],'2pll-H':[1,12]};const p=values[c.id];if(p)return {numerator:p[0],denominator:p[1],source};}
  return null;
 }
 export function probabilityLabel(c:AlgCase){const p=caseProbability(c);return p?(100*p.numerator/p.denominator).toLocaleString('fr-FR',{maximumFractionDigits:2})+' % (th.)':'Fréquence non documentée';}
