@@ -200,11 +200,11 @@ def apply(root):
          "    @Override public void onPause() {\n        KhubeAppearance.animateWallpaper(rootLayout,false);\n        super.onPause();\n    }\n\n"
          "    @Override public void onActivityResult(int requestCode,int resultCode,Intent data) {\n"
          "        super.onActivityResult(requestCode,resultCode,data);\n"
-         "        if(requestCode==KhubeAppearance.WALLPAPER_REQUEST) KhubeAppearance.accept(this,resultCode,data);\n    }"),
+         "        if(requestCode==KhubeAppearance.WALLPAPER_REQUEST) KhubeAppearance.accept(this,resultCode,data);\n        else if(requestCode==KhubeAppearance.ADVANCED_REQUEST) getMainActivity().onRecreateRequired();\n    }"),
     ])
     patch_file(root, JAVA+"fragment/TimerFragment.java", [
         ("        // Necessary for the scramble image to show",
-         "        KhubeAppearance.fonts(rootLayout);\n        KhubeAppearance.font(chronometer,true);\n"
+         "        android.graphics.Typeface originalTimerFont=chronometer.getTypeface();\n        KhubeAppearance.fonts(rootLayout);\n        chronometer.setTypeface(originalTimerFont);\n        KhubeAppearance.font(chronometer,true);\n"
          "        // Necessary for the scramble image to show"),
         ("                if (!animationDone || isLocked && !isRunning) {",
          "                KhubeAppearance.touchPulse(rootLayout,view,motionEvent,\n"
@@ -226,6 +226,12 @@ def apply(root):
     patch_file(root, "app/src/main/AndroidManifest.xml", [
         ('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/khube_launcher"'),
         ('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@drawable/khube_launcher"'),
+    ])
+    patch_file(root, JAVA+"utils/ThemeUtils.java", [
+        ('case THEME_KHUBE:\n                return R.style.KhubeSage;',
+         'case "khube_paper":\n                return R.style.KhubePaper;\n            case "khube_forest":\n                return R.style.KhubeForest;\n            case THEME_KHUBE:\n                return R.style.KhubeSage;'),
+        ('new Theme(THEME_KHUBE, "Khûbe · Sauge"),',
+         'new Theme(THEME_KHUBE, "Khûbe · Sauge"),\n                new Theme("khube_paper", "Khûbe · Papier"),\n                new Theme("khube_forest", "Khûbe · Forêt"),'),
     ])
     shutil.copytree(HERE/"overlay", root, dirs_exist_ok=True)
     asset = root/"app/src/main/assets/khube_catalogue.json"
