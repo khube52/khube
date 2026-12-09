@@ -1,0 +1,34 @@
+package com.khube.nativeapp;
+import android.content.*;
+import android.database.Cursor;
+import android.database.sqlite.*;
+import java.util.*;
+
+final class Store extends SQLiteOpenHelper {
+ static final class Solve { final long id,ms,date;final int penalty;final String scramble;Solve(Cursor c){id=c.getLong(0);ms=c.getLong(1);penalty=c.getInt(2);scramble=c.getString(3);date=c.getLong(4);} }
+ Store(Context c){super(c,"khube-native.db",null,1);}
+ @Override public void onCreate(SQLiteDatabase db){
+  db.execSQL("CREATE TABLE sessions (name TEXT PRIMARY KEY NOT NULL)");
+  db.execSQL("INSERT INTO sessions VALUES ('Session 1')");
+  db.execSQL("CREATE TABLE solves (id INTEGER PRIMARY KEY AUTOINCREMENT,session TEXT NOT NULL,ms INTEGER NOT NULL,penalty INTEGER NOT NULL,scramble TEXT NOT NULL,date INTEGER NOT NULL)");
+  db.execSQL("CREATE INDEX solves_session ON solves(session,id)");
+  db.execSQL("CREATE TABLE attempts (id INTEGER PRIMARY KEY AUTOINCREMENT,case_id TEXT NOT NULL,ms INTEGER NOT NULL,success INTEGER NOT NULL,date INTEGER NOT NULL,algorithm TEXT NOT NULL)");
+  db.execSQL("CREATE INDEX attempts_case ON attempts(case_id,id)");
+  db.execSQL("CREATE TABLE learned (case_id TEXT PRIMARY KEY NOT NULL)");
+ }
+ @Override public void onUpgrade(SQLiteDatabase db,int old,int next){throw new IllegalStateException("Migration required");}
+ List<String> sessions(){List<String> out=new ArrayList<>();try(Cursor c=getReadableDatabase().rawQuery("SELECT name FROM sessions ORDER BY rowid",null)){while(c.moveToNext())out.add(c.getString(0));}return out;}
+ void addSession(String name){ContentValues v=new ContentValues();v.put("name",name);getWritableDatabase().insertWithOnConflict("sessions",null,v,SQLiteDatabase.CONFLICT_IGNORE);}
+ List<Solve> solves(String session){List<Solve> out=new ArrayList<>();try(Cursor c=getReadableDatabase().rawQuery("SELECT id,ms,penalty,scramble,date FROM solves WHERE session=? ORDER BY id",new String[]{session})){while(c.moveToNext())out.add(new Solve(c));}return out;}
+ List<Long> times(String session){List<Long> out=new ArrayList<>();for(Solve s:solves(session))out.add(Core.effective(s.ms,s.penalty));return out;}
+ long globalBest(){try(Cursor c=getReadableDatabase().rawQuery("SELECT MIN(ms+CASE WHEN penalty=1 THEN 2000 ELSE 0 END) FROM solves WHERE penalty<>2",null)){return c.moveToFirst()&&!c.isNull(0)?c.getLong(0):Core.MISSING;}}
+ long addSolve(String session,long ms,String scramble){ContentValues v=new ContentValues();v.put("session",session);v.put("ms",ms);v.put("penalty",0);v.put("scramble",scramble);v.put("date",System.currentTimeMillis());return getWritableDatabase().insertOrThrow("solves",null,v);}
+ void penalty(long id,int penalty){ContentValues v=new ContentValues();v.put("penalty",penalty);getWritableDatabase().update("solves",v,"id=?",new String[]{Long.toString(id)});}
+ void delete(long id){getWritableDatabase().delete("solves","id=?",new String[]{Long.toString(id)});}
+ Set<String> learned(){Set<String> out=new HashSet<>();try(Cursor c=getReadableDatabase().rawQuery("SELECT case_id FROM learned",null)){while(c.moveToNext())out.add(c.getString(0));}return out;}
+ void setLearned(String id,boolean yes){if(!yes){getWritableDatabase().delete("learned","case_id=?",new String[]{id});return;}ContentValues v=new ContentValues();v.put("case_id",id);getWritableDatabase().insertWithOnConflict("learned",null,v,SQLiteDatabase.CONFLICT_IGNORE);}
+ void attempt(String id,long ms,boolean success,String alg){ContentValues v=new ContentValues();v.put("case_id",id);v.put("ms",ms);v.put("success",success?1:0);v.put("date",System.currentTimeMillis());v.put("algorithm",alg);getWritableDatabase().insertOrThrow("attempts",null,v);}
+ static final class Drill {long best=Core.MISSING,avg=Core.MISSING,last=0;int count=0,fail=0;List<Long> values=new ArrayList<>();}
+ Drill drill(String id){Drill d=new Drill();try(Cursor c=getReadableDatabase().rawQuery("SELECT ms,success,date FROM attempts WHERE case_id=? ORDER BY id",new String[]{id})){while(c.moveToNext()){d.count++;d.last=c.getLong(2);if(c.getInt(1)==1)d.values.add(c.getLong(0));else d.fail++;}}d.best=Core.best(d.values);d.avg=Core.mean(d.values);return d;}
+ @Override public synchronized void close(){super.close();}
+}
