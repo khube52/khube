@@ -11,7 +11,7 @@ for folder in res.glob('mipmap-*'):
             size=old.size
         art=maskable if 'foreground' in path.stem else icon
         if 'foreground' in path.stem:
-            layer=Image.new('RGBA',size,'#202723')
+            layer=Image.new('RGBA',size,'#676767')
             target=(round(size[0]*.74),round(size[1]*.74))
             layer.paste(art.resize(target,Image.Resampling.LANCZOS),((size[0]-target[0])//2,(size[1]-target[1])//2))
             layer.save(path)
