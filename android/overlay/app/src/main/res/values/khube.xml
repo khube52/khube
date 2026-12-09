@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="khube_timer">Timer</string>
+    <string name="khube_history">History</string>
+    <string name="khube_stats">Stats</string>
+    <string name="khube_training">Training</string>
+    <style name="KhubeTabText" parent="TextAppearance.Design.Tab">
+        <item name="android:textSize">10sp</item>
+        <item name="textAllCaps">false</item>
+    </style>
+    <style name="KhubeSage" parent="DefaultTheme">
+        <item name="colorMainGradientStart">#141719</item>
+        <item name="colorMainGradientEnd">#141719</item>
+        <item name="colorActionBar">#141719</item>
+        <item name="colorTabBar">#1D2420</item>
+        <item name="colorTimerText">#EEF2EF</item>
+        <item name="colorTimerDetailText">#B9C4BD</item>
+        <item name="colorTabIconSelected">#91B5A2</item>
+        <item name="colorTabIconFaded">#A0ABA4</item>
+        <item name="colorAccent">#91B5A2</item>
+        <item name="colorAccentWhiteContrast">#37684D</item>
+        <item name="colorTextContrastAccent">#141719</item>
+        <item name="colorBackgroundList">#141719</item>
+        <item name="colorItemListText">#EEF2EF</item>
+        <item name="colorItemListTextAction">#91B5A2</item>
+        <item name="colorItemListBackground">#222A25</item>
+        <item name="colorItemListBackgroundSelected">#33483B</item>
+        <item name="colorCardText">#EEF2EF</item>
+        <item name="colorCardBackgroundWarn">#574926</item>
+        <item name="colorCardBackgroundFaded">#222A25</item>
+        <item name="graph_stats_card_background">#222A25</item>
+        <item name="graph_stats_card_background_alt">#27312B</item>
+        <item name="graph_stats_card_background_faded">#27312B</item>
+        <item name="graph_stats_card_divider">#3A4940</item>
+        <item name="graph_stats_card_text_color_faded">#B9C4BD</item>
+        <item name="graph_stats_card_text_color">#EEF2EF</item>
+    </style>
+</resources>
