@@ -1,0 +1,45 @@
+<resources>
+    <style name="KhubeForest" parent="KhubeSage">
+        <item name="colorMainGradientStart">#202723</item>
+        <item name="colorMainGradientEnd">#202723</item>
+        <item name="colorActionBar">#202723</item>
+        <item name="colorActionBarText">#EEF1E8</item>
+        <item name="colorTabBar">#29322C</item>
+        <item name="colorTimerText">#EEF1E8</item>
+        <item name="colorTimerDetailText">#A9B5AA</item>
+        <item name="colorAccent">#A5C9AD</item>
+        <item name="colorTabIconSelected">#A5C9AD</item>
+        <item name="colorTabIconFaded">#A9B5AA</item>
+        <item name="colorBackgroundList">#202723</item>
+        <item name="colorItemListBackground">#29322C</item>
+        <item name="colorItemListBackgroundSelected">#35463A</item>
+        <item name="colorItemListText">#EEF1E8</item>
+    </style>
+    <style name="KhubePaper" parent="DefaultTheme.Light">
+        <item name="colorMainGradientStart">#F7F6F1</item>
+        <item name="colorMainGradientEnd">#F7F6F1</item>
+        <item name="colorActionBar">#F7F6F1</item>
+        <item name="colorActionBarText">#252C29</item>
+        <item name="colorTabBar">#FFFEFA</item>
+        <item name="colorTimerText">#252C29</item>
+        <item name="colorTimerDetailText">#707872</item>
+        <item name="colorAccent">#376B58</item>
+        <item name="colorAccentWhiteContrast">#376B58</item>
+        <item name="colorTextContrastAccent">#FFFEFA</item>
+        <item name="colorTabIconSelected">#376B58</item>
+        <item name="colorTabIconFaded">#707872</item>
+        <item name="colorBackgroundList">#F7F6F1</item>
+        <item name="colorItemListBackground">#FFFEFA</item>
+        <item name="colorItemListBackgroundSelected">#E3ECE4</item>
+        <item name="colorItemListText">#252C29</item>
+        <item name="colorItemListTextAction">#376B58</item>
+        <item name="colorCardText">#252C29</item>
+        <item name="colorCardBackgroundFaded">#E3ECE4</item>
+        <item name="graph_stats_card_background">#FFFEFA</item>
+        <item name="graph_stats_card_background_alt">#F7F6F1</item>
+        <item name="graph_stats_card_background_faded">#E3ECE4</item>
+        <item name="graph_stats_card_divider">#E4E6DE</item>
+        <item name="graph_stats_card_text_color_faded">#707872</item>
+        <item name="graph_stats_card_text_color">#252C29</item>
+    </style>
+</resources>
