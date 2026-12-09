@@ -37,6 +37,7 @@ export function movablePanels(panels:readonly {id:string;panel:HTMLElement;handl
  for(const {id,panel,handle} of panels){let drag:{pointer:number;startX:number;startY:number;left:number;top:number;moved:boolean}|null=null;
   if(id==='metrics'||id==='recent'||id==='training-alg'||id==='training-stat'||id==='last-solve'){
    for(const axis of ['x','y','both'] as const){
+    if(id==='metrics'&&axis==='y')continue; // Repères follows its content height.
     const grip=document.createElement('button');grip.type='button';grip.className='widget-resize'+(axis==='both'?'':' widget-resize-'+axis);grip.textContent=axis==='both'?'◢':'';grip.title=axis==='both'?'Redimensionner les deux dimensions proportionnellement (Maj + flèches ou glisser)':'Redimensionner '+(axis==='x'?'la largeur':'la hauteur');grip.setAttribute('aria-label',grip.title);panel.append(grip);
     let resizing:{pointer:number;x:number;y:number;rect:DOMRect;size:WidgetSize}|null=null;
     const initial=(r:DOMRect):WidgetSize=>({width:r.width,height:r.height,scale:sizes.get(id)?.scale??1});
