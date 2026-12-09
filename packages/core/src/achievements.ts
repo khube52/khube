@@ -32,7 +32,7 @@ export function isHPerm(s:CubeState,cross:Face){const last=opposite[cross];const
 /** Paired F2L corner + edge in a wrong slot, with the same two side colors
  * pointing along the same normals; a misplaced single piece is not counted. */
 export function wrongPairSlots(state:CubeState,cross:Face):Set<string>{
- const s=canonicalCenters(state),a=axis[cross],out=new Set<string>(),all=pieces(s);
+ const s=canonicalCenters(state),a=axis[cross],out=new Set<string>(),all=pieces(s);const crossEdges=all.filter(p=>p.length===2&&dot(p[0]!.p,a)===1);if(crossEdges.length!==4||!crossEdges.every(p=>p.every(t=>eq(t.n,axis[t.color]))))return out;
  for(const corner of all.filter(p=>p.length===3&&dot(p[0]!.p,a)===1)){
   const base=corner.find(t=>t.color===cross&&eq(t.n,a));if(!base)continue;
   const sides=corner.filter(t=>t!==base);if(sides.some(t=>t.color===opposite[cross]))continue;
@@ -51,7 +51,7 @@ function evidence(s:Solve):Evidence{
  if(s.source==='manual'||!s.moves?.length||!s.scramble||!Number.isFinite(s.timeMs)||s.penalty==='DNF')return value;
  try{const r=analyzeAutomatic(s);if(!r.ok)return value;const a=r.analysis;value.cross=automaticCrossCertain(s);let state=applyAlg(solved(),s.scramble.trim().split(/\s+/).filter(Boolean));let previous=new Set<string>();
  for(let i=0;i<=s.moves.length;i++){
-  if(i===a.pll.from&&a.pll.moves>0&&a.pll.timeMs<1000&&a.pll.timeMs>0&&!a.estimated)value.h=isHPerm(state,a.crossFace);
+  if(i===a.pll.from&&a.pll.moves>1){const first=s.moves[a.pll.from]!,last=s.moves[a.pll.to-1]!,duration=last.tMs-first.tMs;if(duration>0&&duration<1000&&!first.estimated&&!last.estimated)value.h=isHPerm(state,a.crossFace);}
   if(i>=a.cross.to&&i<=a.f2l.to&&value.cross){const current=wrongPairSlots(state,value.cross);if(i>a.cross.to)for(const id of current)if(!previous.has(id))value.wrong++;previous=current;}
   if(!value.flower&&i>0)value.flower=hasFlower(state);
   if(i<s.moves.length)state=applyMove(state,s.moves[i]!.move);

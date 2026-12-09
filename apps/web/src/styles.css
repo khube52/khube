@@ -1150,3 +1150,7 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
 .achievement-toast-icon{width:46px;height:46px;flex:none;display:grid;place-items:center;background:#33475d;border:1px solid #637d9a;color:#ffda8b;font-size:26px;border-radius:4px}
 .achievement-toast>div{display:grid;gap:4px;min-width:0}.achievement-toast>div>span{font-size:10px;color:#99c9f0;text-transform:uppercase;letter-spacing:.08em}.achievement-toast strong{font-size:15px}.achievement-toast small{font-size:11px;color:#c3d0df;line-height:1.35}
 @media(max-width:720px){.achievement-toast{bottom:calc(68px + env(safe-area-inset-bottom,0px));right:8px;width:min(330px,calc(100vw - 16px))}}
+
+#page-timer #last-solve-widget,#page-timer #last-solve-widget.floating-widget,#last-solve-content{overflow:clip;overscroll-behavior:none}
+#page-timer #last-solve-widget.sized-widget{min-width:255px;--split-scale:clamp(.85,var(--widget-scale,1),1.25)}
+@media(max-height:500px) and (min-width:900px){#last-solve-widget .split-table{font-size:10px;line-height:1.15}#last-solve-widget .split-table th,#last-solve-widget .split-table td{padding-top:1px;padding-bottom:1px}#last-solve-widget .split-total{font-size:20px;padding:2px 0}#page-timer #last-solve-widget{top:64px;max-height:calc(100dvh - 72px)}}
