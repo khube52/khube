@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from case_geometry import enrich
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -43,7 +44,7 @@ def catalogue():
         raise ValueError(f"Unexpected catalogue counts: {counts}")
     if len({c["id"] for c in result}) != len(result) or not all(c["algorithm"] for c in result):
         raise ValueError("Invalid catalogue identities or empty algorithm")
-    return result
+    return enrich(result)
 
 def patch_file(root, relative, pairs):
     path = root / relative
@@ -121,8 +122,8 @@ def apply(root):
     ])
     patch_file(root, "app/build.gradle", [
         ('applicationId "com.aricneto.twistytimer"', 'applicationId "com.khube.mobile"'),
-        ('versionCode 60', 'versionCode 1'),
-        ('versionName "4.7.0"', 'versionName "0.1.0-alpha"'),
+        ('versionCode 60', 'versionCode 2'),
+        ('versionName "4.7.0"', 'versionName "0.2.0-alpha"'),
         ('"app_name", "Twisty Timer"', '"app_name", "Khûbe"'),
         ('"app_name", "Twisty Timer (Debug)"', '"app_name", "Khûbe (Debug)"'),
         ('"com.aricneto.twistytimer.fileprovider"', '"com.khube.mobile.fileprovider"'),
@@ -157,6 +158,31 @@ def apply(root):
         ("import com.pavelsikun.vintagechroma.IndicatorMode;\nimport com.pavelsikun.vintagechroma.OnColorSelectedListener;\nimport com.pavelsikun.vintagechroma.colormode.ColorMode;",
          "import com.aricneto.twistytimer.spans.ChromaDialogFixed.OnColorSelectedListener;"),
         ("                    .colorMode(ColorMode.RGB)\n                    .indicatorMode(IndicatorMode.HEX)\n", ""),
+    ])
+    # Keep upstream timing and statistics, with a simpler portrait presentation.
+    patch_file(root, RES+"values/styles.xml", [
+        ('<item name="actionBarPadding">70dp</item>', '<item name="actionBarPadding">100dp</item>'),
+    ])
+    patch_file(root, JAVA+"fragment/TimerFragment.java", [
+        ("        if (! sessionStatsEnabled) {\n            detailTextAvg.setVisibility(View.INVISIBLE);\n            detailTextOther.setVisibility(View.INVISIBLE);\n        }",
+         "        if (! sessionStatsEnabled) {\n            detailTextAvg.setVisibility(View.INVISIBLE);\n            detailTextOther.setVisibility(View.INVISIBLE);\n            setKhubeThirdMetricVisible(false);\n        }"),
+        ("        if (!isRunning && !countingDown)\n            showDetailStats();",
+         "        TextView third = getView().findViewById(R.id.khube_ao12);\n"
+         "        if (third != null) {\n"
+         "            detailTextOther.setText(\"Best\\n\" + sessionBestTime);\n"
+         "            detailTextAvg.setText(\"Ao5\\n\" + convertTimeToString(sessionCurrentAvg[0], FORMAT_DEFAULT));\n"
+         "            third.setText(\"Ao12\\n\" + convertTimeToString(sessionCurrentAvg[1], FORMAT_DEFAULT));\n"
+         "        }\n"
+         "        if (!isRunning && !countingDown)\n            showDetailStats();"),
+        ("    private void showDetailStats() {\n        detailTextAvg.setVisibility(View.VISIBLE);",
+         "    private void setKhubeThirdMetricVisible(boolean visible) {\n"
+         "        View root = getView();\n"
+         "        View third = root == null ? null : root.findViewById(R.id.khube_ao12);\n"
+         "        if (third != null) third.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);\n"
+         "    }\n\n"
+         "    private void showDetailStats() {\n        setKhubeThirdMetricVisible(true);\n        detailTextAvg.setVisibility(View.VISIBLE);"),
+        ("        if (sessionStatsEnabled) {\n            detailTextAvg.animate()",
+         "        if (sessionStatsEnabled) {\n            setKhubeThirdMetricVisible(false);\n            detailTextAvg.animate()"),
     ])
     shutil.copytree(HERE/"overlay", root, dirs_exist_ok=True)
     asset = root/"app/src/main/assets/khube_catalogue.json"
