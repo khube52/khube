@@ -144,6 +144,7 @@ function specialAchievements(valid, training, events) {
     const h = [hSolve, hTraining].filter((d) => !!d).sort()[0] ?? null;
     const mastered = ['Ga', 'Gb', 'Gc', 'Gd', 'Aa', 'Ab', 'Na', 'Nb'].every(p => training?.preferences['pll-' + p]?.status === 'mastered');
     const flower = events.flower ?? observed.find(x => x.e.flower)?.s.date ?? null;
+    const cubeception = events.cubeception ?? first(s => matchesCubeceptionSuffix((s.moves ?? []).map(m => m.move)));
     return [
         fromDate('beyond-limits', 'Au-delà des limites', 'Exécuter une H-perm vérifiée en moins d’une seconde.', h),
         fromDate('colorblind', 'colorblind', 'Résoudre avec une croix initiale identifiée sur chacune des six couleurs (' + crosses.size + '/6).', colorblind),
@@ -153,7 +154,60 @@ function specialAchievements(valid, training, events) {
         fromDate('pi-tps', 'circle gets the square', 'Obtenir un TPS moyen affiché de 3.14.', first(s => rate(s).toFixed(2) === '3.14'), true),
         fromDate('f2l-master', 'F2L master', 'Insérer une paire F2L assemblée dans un mauvais slot dix fois (' + Math.min(wrong, 10) + '/10).', wrongDate, true),
         { id: 'gan-master', name: 'GAN', description: 'Maîtriser les quatre G-perms, les deux A-perms et les deux N-perms.', limit: Infinity, unlocked: mastered, date: null, hidden: true },
-        fromDate('bouquet', 'Un joli bouquet', 'Former une fleur de quatre arêtes autour du centre opposé.', flower, true)
+        fromDate('bouquet', 'Un joli bouquet', 'Former une fleur de quatre arêtes autour du centre opposé.', flower, true),
+        fromDate('cubeception', 'Cubeception', 'Exécuter le motif cube dans un cube (ou cube dans un cube dans un cube) en derniers mouvements.', cubeception, true)
     ];
 }
+/** Recognition is based on the most recent contiguous turns, not the entire solve.
+ * Half turns from BLE may arrive as two identical quarter turns. Whole-cube orientations
+ * are equivalent for outer-face sequences. Pattern references: https://kubixel.com/en/patterns/
+ */
+const cubeceptionPatterns = ["F L F U' R U F2 L2 U' L' B D' B' L2 U", "U' L' U' F' R2 B' R F U B2 U B' L U' F U R F'"];
+function compactTurns(moves) { const stack = []; for (const m of moves) {
+    if (!/^[URFDLB](?:2|')?$/.test(m)) {
+        stack.length = 0;
+        continue;
+    }
+    const face = m[0], n = m.endsWith('2') ? 2 : m.endsWith("'") ? 3 : 1;
+    const last = stack.at(-1);
+    if (last?.face === face) {
+        last.n = (last.n + n) % 4;
+        if (last.n === 0)
+            stack.pop();
+    }
+    else
+        stack.push({ face, n });
+} return stack.map(({ face, n }) => face + (n === 2 ? '2' : n === 3 ? "'" : '')); }
+const orientationMaps = () => { const out = []; const queue = [solved()]; const seen = new Set(); for (let i = 0; i < queue.length; i++) {
+    const state = queue[i];
+    const key = FACES.map(f => faceColor(state, f, 1, 1)).join('');
+    if (seen.has(key))
+        continue;
+    seen.add(key);
+    out.push(Object.fromEntries(FACES.map((f, j) => [f, key[j]])));
+    for (const move of ['x', 'y', 'z'])
+        queue.push(applyMove(state, move));
+} return out; };
+const rotatedPatterns = new Map();
+for (const pattern of cubeceptionPatterns) {
+    const p = pattern.split(' ');
+    for (const map of orientationMaps()) {
+        const moves = compactTurns(p.map(m => map[m[0]] + m.slice(1)));
+        let values = rotatedPatterns.get(moves.length);
+        if (!values) {
+            values = new Set();
+            rotatedPatterns.set(moves.length, values);
+        }
+        values.add(moves.join(' '));
+    }
+}
+export function matchesCubeceptionSuffix(moves) { const recent = moves.slice(-48); for (const [length, keys] of rotatedPatterns) {
+    if (recent.length < length)
+        continue;
+    for (let start = Math.max(0, recent.length - length * 2); start <= recent.length - length; start++) {
+        const candidate = compactTurns(recent.slice(start));
+        if (candidate.length === length && keys.has(candidate.join(' ')))
+            return true;
+    }
+} return false; }
 //# sourceMappingURL=achievements.js.map

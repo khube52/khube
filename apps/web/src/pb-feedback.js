@@ -1,7 +1,7 @@
 import { interfaceMotion } from './panels.js';
 /** Celebration and completion feedback, isolated from the solve state machine. */
 export function recordFeedback(_root, toast, message, dismiss) {
-    let audio = null, timeout = 0, confetti = null, custom = '', buffer = null, decode = null, source = null, completion = null, completionTimer = 0;
+    let audio = null, timeout = 0, confetti = null, custom = '', buffer = null, decode = null, source = null;
     const key = 'khube.pbSound';
     let completionCustom = '', completionBuffer = null, soundRevision = 0, completionDecode = null;
     try {
@@ -72,7 +72,7 @@ export function recordFeedback(_root, toast, message, dismiss) {
         }
         catch { }
     } notes([523.25, 659.25, 783.99]); };
-    const burst = () => { const layer = document.createElement('div'); layer.className = 'pb-confetti'; layer.setAttribute('aria-hidden', 'true'); confetti = layer; document.body.append(layer); const colors = ['#ffd83d', '#00c85f', '#2e6bff', '#ff4d4f', '#ff8a2a', '#ffffff']; for (let i = 0; i < 72; i++) {
+    const burst = () => { const layer = document.createElement('div'); layer.className = 'pb-confetti'; layer.setAttribute('aria-hidden', 'true'); confetti = layer; document.body.append(layer); const colors = ['#ffd83d', '#00c85f', '#2e6bff', '#ff4d4f', '#ff8a2a', '#ffffff']; for (let i = 0; i < 30; i++) {
         const p = document.createElement('i');
         p.style.background = colors[i % colors.length];
         const x = (Math.random() - .5) * Math.min(innerWidth * .92, 1000), y = -100 - Math.random() * innerHeight * .45, rotation = Math.random() * 720 - 360;
@@ -89,7 +89,6 @@ export function recordFeedback(_root, toast, message, dismiss) {
             p.animate([{ transform: 'translate(0,0)', opacity: 0 }, { transform: `translate(${x * .65}px,${y}px) rotate(${rotation * .5}deg)`, opacity: 1, offset: .3 }, { transform: `translate(${x}px,${innerHeight * .48}px) rotate(${rotation}deg)`, opacity: 0 }], { duration: 1200 + Math.random() * 800, delay: Math.random() * 100, fill: 'both' });
         }
     } };
-    const clearCompletion = () => { clearTimeout(completionTimer); completion?.remove(); completion = null; };
     const animateNotice = (el, ms) => { if (!interfaceMotion() || typeof el.animate !== 'function')
         return; el.animate([{ opacity: 0, translate: '0 10px', scale: '.96', offset: 0 }, { opacity: 1, translate: '0 0', scale: '1', offset: .15 }, { opacity: 1, translate: '0 0', scale: '1', offset: .8 }, { opacity: 0, translate: '0 -8px', scale: '.98', offset: 1 }], { duration: ms, easing: 'ease-in-out', fill: 'both' }); };
     const playCompletion = () => { if (audio && completionBuffer) {
@@ -105,9 +104,10 @@ export function recordFeedback(_root, toast, message, dismiss) {
         }
         catch { }
     } notes([659.25, 880], .06); };
-    const complete = () => { hide(); clearCompletion(); const el = document.createElement('div'); el.className = 'solve-complete-feedback'; el.setAttribute('role', 'status'); el.innerHTML = '<span class="solve-check" aria-hidden="true">✓</span><strong>Cube résolu</strong>'; document.body.append(el); completion = el; animateNotice(el, 1900); completionTimer = window.setTimeout(clearCompletion, 1900); if (audio?.state === 'suspended')
+    const complete = () => { hide(); if (audio?.state === 'suspended')
         void audio.resume().catch(() => { }); playCompletion(); };
-    const celebrate = (text, title = 'Nouveau record personnel !', withSound = true, duration = 5500) => { clearCompletion(); hide(); toast.querySelector('strong').textContent = title; message.textContent = text; toast.hidden = false; try {
+    const celebrate = (text, title = 'Nouveau record personnel !', withSound = true, duration = 5500) => { hide(); toast.querySelector('strong').textContent = title; const kicker = toast.querySelector('.pb-copy small'); if (kicker)
+        kicker.textContent = title === 'Nouveau record personnel !' ? 'RECORD PERSONNEL' : 'DÉCOUVERTE'; message.textContent = text; toast.hidden = false; try {
         animateNotice(toast, duration);
     }
     catch { } burst(); if (withSound)
@@ -144,7 +144,7 @@ export function recordFeedback(_root, toast, message, dismiss) {
         } soundRevision++; try {
             localStorage.removeItem(key);
         }
-        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); celebrate('Aperçu de la célébration du record personnel.'); }, complete, discover(name) { celebrate(`${name} est disponible dans tes presets.`, 'Easter egg découvert !', false, 4000); }, show(ms) { const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(ms / 1000); celebrate(`Vous avez battu votre ancien record de ${seconds} seconde${ms >= 2000 ? 's' : ''} !`); }, dispose() { clearCompletion(); hide(); try {
+        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); celebrate('Aperçu de la célébration du record personnel.'); }, complete, discover(name) { celebrate(`${name} est disponible dans tes presets.`, 'Easter egg découvert !', false, 4000); }, show(ms) { const seconds = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(ms / 1000); celebrate(`Vous avez battu votre ancien record de ${seconds} seconde${ms >= 2000 ? 's' : ''} !`); }, dispose() { hide(); try {
             source?.stop();
         }
         catch { } window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('click', unlock, true); window.removeEventListener('keydown', unlock, true); dismiss.removeEventListener('click', hide); if (audio)

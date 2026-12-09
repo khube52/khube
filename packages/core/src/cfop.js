@@ -1,9 +1,10 @@
+import { canonicalCenters } from './cube.js';
 import { applyAlg, applyMove, faceColor, FACES, inverse, parseAlg, signature, solved } from './cube.js';
 export const F2L_SLOTS = ['FR', 'FL', 'BL', 'BR'];
 export const slotLabels = { FR: 'Avant droit', FL: 'Avant gauche', BL: 'Arrière gauche', BR: 'Arrière droit' };
 // All catalogue notation is yellow up / green front (z2 from the GAN frame).
 const frameMap = { U: 'D', D: 'U', R: 'L', L: 'R', F: 'F', B: 'B' };
-export const displayTurn = (m) => frameMap[m[0]] + m.slice(1);
+export const displayTurn = (m) => m[0] === 'M' ? (m.endsWith('2') ? 'M2' : m.endsWith("'") ? 'M' : "M'") : frameMap[m[0]] + m.slice(1);
 export const setupTurn = (move, frame) => frame === 'yellow' ? displayTurn(move) : move;
 export const setupPhysicalTurn = (move, frame) => setupTurn(move, frame);
 export function setupMoveMatches(expected, actual) { return expected === actual || (expected.endsWith('2') && [expected[0], expected[0] + "'"].includes(actual)); }
@@ -43,7 +44,7 @@ export function goalReached(s, goal) { if (goal === 'permutation')
     return false; if (goal === 'orientation')
     return oriented(s); if (goal === 'edges')
     return [1, 3, 5, 7].every(i => faceColor(s, 'D', Math.floor(i / 3), i % 3) === 'D'); return oriented(s) && ['', 'D', 'D2', "D'"].some(m => { const a = m ? applyMove(s, m) : s; return a.filter(t => t.p[1] === -1 && Math.abs(t.p[0]) === 1 && Math.abs(t.p[2]) === 1).every(t => t.color === faceAt(t.n)); }); }
-export function caseGoalReached(s, c) { return c.goal === 'pair' ? firstLayers(s) : goalReached(s, c.goal); }
+export function caseGoalReached(s, c) { const state = canonicalCenters(s); return c.goal === 'pair' ? firstLayers(state) : goalReached(state, c.goal); }
 const orientationKey = (s) => { const a = applyMove(s, 'z2'); return a.filter(t => t.color === 'D').map(t => `${t.p.join(',')}:${t.n.join(',')}`).sort().join(';'); };
 export function ollKey(s) { return ['', 'D', 'D2', "D'"].map(m => orientationKey(m ? applyMove(s, m) : s)).sort()[0]; }
 // Canonical PLL orbit under pre/post AUF (top-layer alignment).

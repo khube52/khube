@@ -50,7 +50,7 @@ export function validateSnapshot(input) { const x = input; if (!x || x.version !
     throw Error('Inspection invalide'); if (x.settings.cubeModel !== undefined && !['classic', 'transparent', 'white', 'stickerless'].includes(x.settings.cubeModel))
     throw Error('Modèle de cube invalide'); for (const key of ['sliceScrambles', 'instantTps'])
     if (x.settings[key] !== undefined && typeof x.settings[key] !== 'boolean')
-        throw Error('Réglage chrono invalide'); const events = x.settings.achievementEvents; if (events !== undefined && (!events || typeof events !== 'object' || events.flower !== undefined && (typeof events.flower !== 'string' || !Number.isFinite(Date.parse(events.flower)))))
+        throw Error('Réglage chrono invalide'); const events = x.settings.achievementEvents; if (events !== undefined && (!events || typeof events !== 'object' || ['flower', 'cubeception'].some(key => events[key] !== undefined && (typeof events[key] !== 'string' || !Number.isFinite(Date.parse(events[key]))))))
     throw Error('Événement de succès invalide'); const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, cubeModel: x.settings.cubeModel ?? 'classic', inspectionEnabled: x.settings.inspectionEnabled ?? false, sliceScrambles: x.settings.sliceScrambles ?? false, instantTps: x.settings.instantTps ?? false, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
 export class LocalStore {
     db;
