@@ -122,8 +122,8 @@ def apply(root):
     ])
     patch_file(root, "app/build.gradle", [
         ('applicationId "com.aricneto.twistytimer"', 'applicationId "com.khube.mobile"'),
-        ('versionCode 60', 'versionCode 2'),
-        ('versionName "4.7.0"', 'versionName "0.2.0-alpha"'),
+        ('versionCode 60', 'versionCode 3'),
+        ('versionName "4.7.0"', 'versionName "0.3.0-alpha"'),
         ('"app_name", "Twisty Timer"', '"app_name", "Khûbe"'),
         ('"app_name", "Twisty Timer (Debug)"', '"app_name", "Khûbe (Debug)"'),
         ('"com.aricneto.twistytimer.fileprovider"', '"com.khube.mobile.fileprovider"'),
@@ -183,6 +183,49 @@ def apply(root):
          "    private void showDetailStats() {\n        setKhubeThirdMetricVisible(true);\n        detailTextAvg.setVisibility(View.VISIBLE);"),
         ("        if (sessionStatsEnabled) {\n            detailTextAvg.animate()",
          "        if (sessionStatsEnabled) {\n            setKhubeThirdMetricVisible(false);\n            detailTextAvg.animate()"),
+    ])
+    # Appearance is independent from timing logic and from the legacy settings.
+    patch_file(root, JAVA+"fragment/TimerFragmentMain.java", [
+        ("case R.id.nav_button_settings:\n                    getMainActivity().openDrawer();",
+         "case R.id.nav_button_settings:\n                    KhubeAppearance.show(TimerFragmentMain.this);"),
+        ("rootLayout.setBackground(ThemeUtils.fetchBackgroundGradient(mContext, ThemeUtils.getPreferredTheme()));",
+         "rootLayout.setBackground(KhubeAppearance.background(mContext));\n"
+         "        KhubeAppearance.fonts(mToolbar);\n        KhubeAppearance.animateWallpaper(rootLayout,true);"),
+        ("case ACTION_TIMER_STARTED:\n                    getMainActivity()",
+         "case ACTION_TIMER_STARTED:\n                    KhubeAppearance.animateWallpaper(rootLayout,false);\n                    getMainActivity()"),
+        ("case ACTION_TIMER_STOPPED:\n                    getMainActivity()",
+         "case ACTION_TIMER_STOPPED:\n                    KhubeAppearance.animateWallpaper(rootLayout,true);\n                    getMainActivity()"),
+        ("        super.onResume();\n    }",
+         "        super.onResume();\n        KhubeAppearance.animateWallpaper(rootLayout,true);\n    }\n\n"
+         "    @Override public void onPause() {\n        KhubeAppearance.animateWallpaper(rootLayout,false);\n        super.onPause();\n    }\n\n"
+         "    @Override public void onActivityResult(int requestCode,int resultCode,Intent data) {\n"
+         "        super.onActivityResult(requestCode,resultCode,data);\n"
+         "        if(requestCode==KhubeAppearance.WALLPAPER_REQUEST) KhubeAppearance.accept(this,resultCode,data);\n    }"),
+    ])
+    patch_file(root, JAVA+"fragment/TimerFragment.java", [
+        ("        // Necessary for the scramble image to show",
+         "        KhubeAppearance.fonts(rootLayout);\n        KhubeAppearance.font(chronometer,true);\n"
+         "        // Necessary for the scramble image to show"),
+        ("                if (!animationDone || isLocked && !isRunning) {",
+         "                KhubeAppearance.touchPulse(rootLayout,view,motionEvent,\n"
+         "                        ThemeUtils.fetchAttrColor(mContext,R.attr.colorTimerText));\n"
+         "                if (!animationDone || isLocked && !isRunning) {"),
+        ("- mRecentStatistics.getAllTimeNumDNFSolves() < 4)",
+         "- mRecentStatistics.getAllTimeNumDNFSolves() < 1)"),
+        ("            if (newTime < previousBestTime ) {\n                rippleBackground.startRippleAnimation();\n                congratsText.setText(getString(R.string.personal_best_message,\n                        PuzzleUtils.convertTimeToString(previousBestTime - newTime, PuzzleUtils.FORMAT_DEFAULT)));\n                congratsText.setVisibility(View.VISIBLE);\n\n                new Handler().postDelayed(() -> {\n                    if (rippleBackground != null)\n                        rippleBackground.stopRippleAnimation();\n                }, 2900);\n            }",
+         "            if (previousBestTime > 0 && newTime < previousBestTime && KhubeAppearance.celebrate(mContext)) {\n"
+         "                congratsText.setText(\"Nouveau PB  ·  −\" + PuzzleUtils.convertTimeToString(previousBestTime-newTime,PuzzleUtils.FORMAT_DEFAULT) + \" s\");\n"
+         "                congratsText.setTextColor(ThemeUtils.fetchAttrColor(mContext,R.attr.colorAccent));\n"
+         "                congratsText.setVisibility(View.VISIBLE);\n"
+         "                congratsText.animate().cancel();\n                congratsText.setAlpha(0f);\n"
+         "                congratsText.setScaleX(.94f); congratsText.setScaleY(.94f);\n"
+         "                congratsText.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start();\n            }"),
+        ("        if (worstSolveEnabled) {\n            final long previousWorstTime",
+         "        if (worstSolveEnabled && mRecentStatistics.getAllTimeNumSolves()-mRecentStatistics.getAllTimeNumDNFSolves()>=4) {\n            final long previousWorstTime"),
+    ])
+    patch_file(root, "app/src/main/AndroidManifest.xml", [
+        ('android:icon="@mipmap/ic_launcher"', 'android:icon="@drawable/khube_launcher"'),
+        ('android:roundIcon="@mipmap/ic_launcher_round"', 'android:roundIcon="@drawable/khube_launcher"'),
     ])
     shutil.copytree(HERE/"overlay", root, dirs_exist_ok=True)
     asset = root/"app/src/main/assets/khube_catalogue.json"
