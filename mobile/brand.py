@@ -16,3 +16,30 @@ for folder in res.glob('mipmap-*'):
             layer.save(path)
         else:
             art.resize(size,Image.Resampling.LANCZOS).save(path)
+
+# Preserve the existing WebView on resume; request a redraw instead of reloading the app.
+activity=root/'android/app/src/main/java/com/khube52/khube/MainActivity.java'
+assert activity.exists(),activity
+activity.write_text("""package com.khube52.khube;
+
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.os.Bundle;
+import android.webkit.WebView;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @Override public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(32,39,35)));
+        if (getBridge() != null) getBridge().getWebView().setBackgroundColor(Color.rgb(32,39,35));
+    }
+    @Override public void onResume() {
+        super.onResume();
+        if (getBridge() != null) {
+            WebView web = getBridge().getWebView();
+            web.post(() -> { web.invalidate(); web.postInvalidateOnAnimation(); });
+        }
+    }
+}
+""",encoding='utf-8')

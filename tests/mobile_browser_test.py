@@ -32,7 +32,8 @@ try:
         expect(page.locator('#start-stop')).to_have_count(0)
         page.locator('#focus-toggle').click()
         def nav(name):
-            page.locator('[data-nav='+name+']').tap()
+            if name=='cube' and page.viewport_size['width']<=720: page.locator('#device').tap()
+            else: page.locator('[data-nav='+name+']').tap()
             expect(page.locator('#page-'+name)).to_be_visible()
             page.wait_for_function("() => !document.querySelector('.page:not([hidden])')?.getAnimations().some(a=>a.playState==='running')")
         for w,h in [(320,640),(360,740),(390,844),(412,915),(768,1024)]:
@@ -42,12 +43,12 @@ try:
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),(w,h,name)
                 assert page.locator('[data-nav]').count()==7
                 if w<=720:
-                    assert page.locator('.shell > .header-nav button').count()==5
+                    assert page.locator('.shell > .header-nav button:visible').count()==4
                     assert page.locator('.mobile-secondary button').count()==2
                     assert page.locator('.shell > .header-nav').evaluate('(el)=>Math.abs(el.getBoundingClientRect().bottom-innerHeight)<=1')
                 else:
                     assert page.locator('header .header-nav button').count()==7
-                assert page.locator('[data-nav]').evaluate_all('(buttons)=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})'),(w,h,name)
+                assert page.locator('[data-nav]:visible').evaluate_all('(buttons)=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})'),(w,h,name)
             if w<=720:
                 # Sample the first visible frame and the entire tab transition, not just its end.
                 positions=page.evaluate('''async()=>{const result=[];location.hash='timer';const until=performance.now()+360;while(performance.now()<until){await new Promise(requestAnimationFrame);const e=document.getElementById('clock');if(e.getClientRects().length){const r=e.getBoundingClientRect();result.push([r.top,r.left]);}}return result;}''')
@@ -221,14 +222,14 @@ try:
         cx,cy=box['x']+box['width']/2,box['y']+box['height']/2
         cdp.send('Input.dispatchTouchEvent',{'type':'touchStart','touchPoints':[{'x':cx,'y':cy}]})
         expect(page.locator('#training-selection-mode')).to_have_attribute('aria-pressed','true',timeout=2000)
-        expect(page.locator('[data-pool]').first).to_be_checked()
+        expect(page.locator('.training-card').first).to_have_attribute('data-selected','true')
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         expect(page.locator('#training-detail')).to_be_hidden()
-        expect(page.locator('[data-pool]').first).to_be_checked()
+        expect(page.locator('.training-card').first).to_have_attribute('data-selected','true')
         page.locator('.training-card-open').nth(1).tap()
-        expect(page.locator('[data-pool]:checked')).to_have_count(2)
+        expect(page.locator('.training-card[data-selected=true]')).to_have_count(2)
         card.tap()
-        expect(page.locator('[data-pool]:checked')).to_have_count(1)
+        expect(page.locator('.training-card[data-selected=true]')).to_have_count(1)
         expect(page.locator('#training-selection-count')).to_have_text('1 cas sélectionné')
         assert page.locator('#training-cards .training-card-open strong').first.evaluate("e=>getComputedStyle(e).userSelect==='none'")
         assert page.locator('#training-cards .training-card-open strong').first.evaluate("e=>!e.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true}))")
@@ -236,7 +237,7 @@ try:
         assert page.evaluate('window.getSelection().toString()')==''
         page.locator('#training-selection-mode').tap()
         expect(page.locator('#training-selection-mode')).to_have_attribute('aria-pressed','false')
-        expect(page.locator('[data-pool]').nth(1)).to_be_checked()
+        expect(page.locator('.training-card').nth(1)).to_have_attribute('data-selected','true')
         page.locator('#training-clear-selection').tap()
         card.scroll_into_view_if_needed()
         box=card.bounding_box()
@@ -246,10 +247,18 @@ try:
         page.wait_for_timeout(650)
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         expect(page.locator('#training-selection-mode')).to_have_attribute('aria-pressed','false')
-        expect(page.locator('[data-pool]:checked')).to_have_count(0)
+        expect(page.locator('.training-card[data-selected=true]')).to_have_count(0)
         card.tap()
         expect(page.locator('#training-detail')).to_be_visible()
-        page.locator('#training-back').tap()
+        page.locator('[data-nav=training]').tap()
+        expect(page.locator('#training-catalog')).to_be_visible()
+        expect(page.locator('[data-pool]')).to_have_count(0)
+        nav('settings');page.locator('#mobile-hide-cube').check();nav('timer')
+        expect(page.locator('#page-timer .stage')).to_be_hidden()
+        assert page.locator('#clock').evaluate("e=>{const r=e.getBoundingClientRect();return Math.abs(r.y+r.height/2-innerHeight/2)<25}")
+        assert page.locator('#clock').evaluate("e=>getComputedStyle(e).userSelect==='none'")
+        nav('settings');page.locator('#mobile-hide-cube').uncheck();nav('timer')
+        expect(page.locator('#page-timer .stage')).to_be_visible()
         desktop=browser.new_page(viewport={'width':1366,'height':768},service_workers='block')
         desktop.goto(f'http://127.0.0.1:{server.server_port}/')
         expect(desktop.locator('#scramble')).not_to_have_text('Chargement…',timeout=20000)
@@ -387,11 +396,11 @@ try:
         expect(desktop.locator('[data-learned]')).to_have_count(0)
         desktop.locator('.training-card-open').first.click(modifiers=['Shift'])
         expect(desktop.locator('#training-detail')).to_be_hidden()
-        expect(desktop.locator('[data-pool]').first).to_be_checked()
+        expect(desktop.locator('.training-card').first).to_have_attribute('data-selected','true')
         desktop.locator('.training-card-open').first.click(modifiers=['Shift'])
-        expect(desktop.locator('[data-pool]').first).not_to_be_checked()
+        expect(desktop.locator('.training-card').first).to_have_attribute('data-selected','false')
         desktop.locator('.training-card-open').first.click(modifiers=['Shift'])
-        desktop.locator('[data-pool]').nth(1).check()
+        desktop.locator('.training-card-open').nth(1).click(modifiers=['Shift'])
         expect(desktop.locator('#training-selection-count')).to_have_text('2 cas sélectionnés')
         desktop.locator('#training-bulk-status').select_option('learning')
         desktop.locator('#training-bulk-apply').click()
@@ -419,7 +428,8 @@ try:
         desktop.locator('#training-turns [data-training-turn=M]').click()
         expect(desktop.locator('#training-status')).to_have_text('Exécution en cours')
         desktop.keyboard.press('Space')
-        desktop.locator('#training-back').click()
+        desktop.locator('[data-nav=training]').click()
+        expect(desktop.locator('#training-catalog')).to_be_visible()
         expect(desktop.locator('[data-learning-status=mastered]')).to_have_count(1)
         desktop.locator('[data-nav=cube]').click()
         desktop.locator('#cube-model').select_option('stickerless')
@@ -490,13 +500,13 @@ try:
                 check.keyboard.press('Space')
             wave=check.locator('.pb-ripple')
             expect(wave).to_have_count(1)
-            assert wave.evaluate("e=>e.getAnimations().length===1 && getComputedStyle(e).backgroundImage.includes('radial-gradient')")
+            assert wave.evaluate("e=>e.getAnimations().length===1 && getComputedStyle(e).maskImage.includes('radial-gradient') && getComputedStyle(e).backdropFilter.includes('blur') && getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)'")
             if touch:
                 assert wave.evaluate("e=>[parseFloat(e.style.left),parseFloat(e.style.top)]")==[px,py]
             else:
                 assert wave.evaluate("e=>{const r=document.querySelector('#clock').getBoundingClientRect();return Math.abs(parseFloat(e.style.left)-r.x-r.width/2)<2}")
             expect(check.locator('#pb-feedback')).to_be_hidden()
-            expect(wave).to_have_count(0,timeout=2000)
+            expect(wave).to_have_count(0,timeout=3000)
             check.close()
         # Exercise the actual APK GATT adapter with a simulated native plugin and real
         # WebCrypto. The cube never sends an unsolicited state: the native request is essential.
