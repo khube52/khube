@@ -1352,3 +1352,9 @@ html[data-cube-gloss=true] :is(.cube-face,.turn-cubie-face) .sticker{
  #page-timer[data-mode=manual]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
  #page-timer[data-mode=manual] .clock-block,#page-timer[data-mode=manual] .stage{touch-action:none}
 }
+
+.case-probability{display:block;color:var(--accent);font-variant-numeric:tabular-nums;font-size:11px}
+#probability-reference a{color:var(--accent)}
+:root{--chart-ao100:#94724b;--chart-mean:#777d86}html[data-theme=dark]{--chart-ao100:#e1c49b;--chart-mean:#b9c3cf}
+.chart-window{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0}.chart-window button{min-width:30px;min-height:30px;border:1px solid var(--line);border-radius:7px;background:var(--surface);font-size:16px}.chart-window input[type=range]{margin:0;flex:1;min-width:70px;width:auto;max-width:none}.chart-window-label{font-size:11px;color:var(--muted)}
+@media(min-width:721px){#page-stats .progress-plot .progress-svg{max-height:520px;min-height:300px}#page-stats .progress-card{padding:18px 22px}}
