@@ -212,7 +212,7 @@ function installDiagnostic(log:HTMLElement,scan:HTMLButtonElement,disconnect:HTM
   if(!cipher)throw Error('Adresse MAC du cube introuvable. Renseigne son adresse dans l’onglet Cube.');
   if(!command||!send)throw Error('Caractéristique de commande GAN FFF5 introuvable.');
   // Android GATT does not guarantee an unsolicited initial state. Request it explicitly.
-  status.textContent='Synchronisation GAN · demande de l’état…';
+  if(!stream.synchronized)status.textContent='Synchronisation GAN · demande de l’état…';
   for(let attempt=0;attempt<3&&!stream.synchronized;attempt++){
    if(generation!==epoch)return false;
    write('Demande état GAN Android · '+(attempt+1));

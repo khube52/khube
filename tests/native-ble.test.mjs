@@ -20,6 +20,7 @@ test('GAN scan accepts advertised service or name and reads little endian MAC',(
  const x=scanDevice({device:{deviceId:ID},localName:'GAN-test',manufacturerData:{257:view([9,6,5,4,3,2,1])},rssi:-51});
  assert.equal(x.address,'01:02:03:04:05:06');assert(x.gan);
  assert(scanDevice({device:{deviceId:ID},uuids:[S.toUpperCase()]}).gan);
+ const later=scanDevice({device:{deviceId:ID},manufacturerData:{257:view([9,6,5,4,3,2,1])}},scanDevice({device:{deviceId:ID,name:'GAN'}}));assert(later.gan);assert.equal(later.address,'01:02:03:04:05:06');
  assert.equal(scanDevice({device:{deviceId:ID,name:'Headphones'},manufacturerData:{257:view([9,6,5,4,3,2,1])}}).address,undefined);
 });
 test('native notification, byte offsets, write modes and orderly teardown',async()=>{

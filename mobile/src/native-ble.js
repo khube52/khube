@@ -11,31 +11,39 @@ async function chooseCube(ble){
  dialog.innerHTML='<h2 style="margin:0 0 8px">Cube Bluetooth</h2><p style="font-size:13px;margin:0 0 12px">Tourne une face pour réveiller ton cube. Ferme les autres applications qui lui sont connectées.</p><p data-scan-status role="status" aria-live="polite">Recherche…</p><div data-devices style="display:grid;gap:7px"></div><label style="display:flex;gap:8px;margin:14px 0"><input type="checkbox" data-show-all>Afficher tous les périphériques BLE</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" data-retry hidden>Relancer la recherche</button><button type="button" class="secondary" data-cancel>Annuler</button></div>';
  const status=dialog.querySelector('[data-scan-status]'),list=dialog.querySelector('[data-devices]'),all=dialog.querySelector('[data-show-all]'),retry=dialog.querySelector('[data-retry]');
  document.body.append(dialog);dialog.showModal();
- const found=new Map();let timer=0,scanning=false,ended=false,scanGeneration=0,operation=Promise.resolve();
+ const found=new Map(),rows=new Map();let timer=0,scanning=false,ended=false,scanGeneration=0,operation=Promise.resolve();
  let resolveChoice,rejectChoice;const choice=new Promise((resolve,reject)=>{resolveChoice=resolve;rejectChoice=reject;});
  const queue=fn=>{operation=operation.then(fn,fn);return operation;};
  const paint=()=>{
-  const results=[...found.values()].filter(x=>x.gan||all.checked).sort((a,b)=>Number(b.gan)-Number(a.gan)||(b.rssi??-999)-(a.rssi??-999));
-  list.replaceChildren();
-  for(const item of results){
-   const button=document.createElement('button');button.type='button';button.className='secondary';button.style.cssText='display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;padding:12px;min-height:48px';
-   const label=document.createElement('span');label.textContent=(item.name||'Périphérique sans nom')+' · '+item.deviceId;
-   const signal=document.createElement('small');signal.textContent=Number.isFinite(item.rssi)?item.rssi+' dBm':'';
-   button.append(label,signal);button.onclick=()=>finish(item);list.append(button);
+  // Keep the same button under a user's finger even when advertisements are frequent.
+  let count=0;
+  for(const item of found.values()){
+   let row=rows.get(item.deviceId);
+   if(!row){
+    const button=document.createElement('button');button.type='button';button.className='secondary';button.style.cssText='display:flex;justify-content:space-between;align-items:center;text-align:left;gap:10px;padding:12px;min-height:48px';
+    const label=document.createElement('span'),signal=document.createElement('small');
+    button.append(label,signal);button.onclick=()=>finish(found.get(item.deviceId));list.append(button);
+    row={button,label,signal};rows.set(item.deviceId,row);
+   }
+   const visible=item.gan||all.checked;
+   row.button.hidden=!visible;if(visible)count++;
+   const title=(item.name||'Périphérique sans nom')+' · '+item.deviceId;
+   if(row.label.textContent!==title)row.label.textContent=title;
+   const rssi=Number.isFinite(item.rssi)?item.rssi+' dBm':'';
+   if(row.signal.textContent!==rssi)row.signal.textContent=rssi;
   }
-  if(scanning)status.textContent='Recherche BLE… '+results.length+' périphérique(s)';
-  else status.textContent=results.length?'Sélectionne ton cube.':'Aucun cube détecté. Réveille-le puis relance la recherche.';
+  const msg=scanning?'Recherche BLE… '+count+' périphérique(s)':count?'Sélectionne ton cube.':'Aucun cube détecté. Réveille-le puis relance la recherche.';
+  if(status.textContent!==msg)status.textContent=msg;
  };
  const stop=async()=>{clearTimeout(timer);scanGeneration++;if(scanning){scanning=false;try{await ble.stopLEScan();}catch{}}};
  const finish=(item)=>{if(ended)return;ended=true;dialog.close();dialog.remove();void queue(async()=>{await stop();item?resolveChoice(item):rejectChoice(Error('Recherche annulée'));});};
  const start=()=>queue(async()=>{
-  if(ended)return;await stop();found.clear();retry.hidden=true;scanning=true;paint();const gen=++scanGeneration;
+  if(ended)return;await stop();found.clear();rows.clear();list.replaceChildren();retry.hidden=true;scanning=true;paint();const gen=++scanGeneration;
   try{
    await ble.requestLEScan({allowDuplicates:true,scanMode:2},result=>{
     if(ended||gen!==scanGeneration)return;
-    const next=scanDevice(result);if(!next)return;
-    const prior=found.get(next.deviceId);
-    found.set(next.deviceId,{...next,name:next.name||prior?.name||'',gan:next.gan||!!prior?.gan,address:next.address||prior?.address});paint();
+    const next=scanDevice(result,found.get(result.device?.deviceId));if(!next)return;
+    found.set(next.deviceId,next);paint();
    });
    if(ended){await stop();return;}
    timer=window.setTimeout(()=>void queue(async()=>{await stop();if(!ended){retry.hidden=false;paint();}}),12000);

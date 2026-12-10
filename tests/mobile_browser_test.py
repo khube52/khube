@@ -1,5 +1,5 @@
 """Run the real autonomous build in Chromium (touch + desktop), without fake assets."""
-import functools, http.server, os, pathlib, threading
+import base64, functools, http.server, os, pathlib, threading
 from playwright.sync_api import sync_playwright, expect
 from PIL import Image
 
@@ -498,6 +498,46 @@ try:
             expect(check.locator('#pb-feedback')).to_be_hidden()
             expect(wave).to_have_count(0,timeout=2000)
             check.close()
+        # Exercise the actual APK GATT adapter with a simulated native plugin and real
+        # WebCrypto. The cube never sends an unsolicited state: the native request is essential.
+        native_page=browser.new_page(viewport={'width':390,'height':844},has_touch=True,is_mobile=True,service_workers='block')
+        native_page.on('pageerror',lambda e:errors.append(str(e)))
+        native_page.goto(f'http://127.0.0.1:{server.server_port}/')
+        expect(native_page.locator('#scramble')).not_to_have_text('Chargement…',timeout=20000)
+        transport=(ROOT.parent/'mobile/src/native-transport.mjs').read_bytes()
+        transport_url='data:text/javascript;base64,'+base64.b64encode(transport).decode()
+        native_page.evaluate("""async url=>{
+          const {createNativeBluetooth}=await import(url);
+          const {ganCipher}=await import('./packages/devices/src/gan4.js');
+          const id='12:34:56:78:9A:BC',cipher=await ganCipher(id);
+          const service='00000010-0000-fff7-fff6-fff5fff4fff0',notify='0000fff6-0000-1000-8000-00805f9b34fb',write='0000fff5-0000-1000-8000-00805f9b34fb';
+          let listener;window.nativeCommands=[];window.nativeConnects=0;
+          const emit=async packet=>{const data=await cipher.encrypt(packet);listener(new DataView(data.buffer,data.byteOffset,data.byteLength));};
+          const state=()=>{const p=new Uint8Array(20);p[0]=0xed;p[1]=14;new DataView(p.buffer).setUint16(2,7,true);
+            const put=(start,n,val)=>{for(let i=0;i<n;i++)if(val&(1<<(n-i-1)))p[(start+i)>>3]|=1<<(7-(start+i)%8);};
+            for(let i=0;i<7;i++)put(32+i*3,3,i);for(let i=0;i<11;i++)put(69+i*4,4,i);return p;};
+          const onWrite=async(_id,_s,_c,v)=>{const cmd=await cipher.decrypt(new Uint8Array(v.buffer,v.byteOffset,v.byteLength));nativeCommands.push(cmd[3]);if(cmd[3]===0xed)await emit(state());else if(cmd[3]===0xef){const p=new Uint8Array(20);p.set([0xef,1,75]);await emit(p);}};
+          const ble={initialize:async()=>{},isEnabled:async()=>true,isLocationEnabled:async()=>true,connect:async()=>{nativeConnects++;},
+            getServices:async()=>[{uuid:service,characteristics:[{uuid:notify,properties:{notify:true}},{uuid:write,properties:{write:true}}]}],
+            startNotifications:async(_id,_s,_c,cb)=>{listener=cb;},stopNotifications:async()=>{},disconnect:async()=>{},write:onWrite};
+          window.TracubeBluetooth=createNativeBluetooth(ble,{choose:async()=>({deviceId:id,name:'GAN Android test'})});
+          window.nativeMove=async()=>{const p=new Uint8Array(20);p[0]=1;p[1]=7;const d=new DataView(p.buffer);d.setUint32(2,1000,true);d.setUint16(6,8,true);p[8]=2;await emit(p);};
+        }""",transport_url)
+        native_page.locator('[data-nav=cube]').click()
+        native_page.locator('#ble-scan').click()
+        expect(native_page.locator('#gan-status')).to_contain_text('Gen4 synchronisé',timeout=12000)
+        expect(native_page.locator('#device')).to_have_class(__import__('re').compile('connected'))
+        expect(native_page.locator('#gan-mac')).to_have_value('12:34:56:78:9A:BC')
+        expect(native_page.locator('#cube-battery-level')).to_have_text('75 %')
+        assert native_page.evaluate('nativeCommands.slice(0,2)')==[0xed,0xef]
+        native_page.evaluate('nativeMove()')
+        expect(native_page.locator('#gan-moves')).to_have_text('U')
+        native_page.locator('#ble-disconnect').click()
+        expect(native_page.locator('#gan-status')).to_have_text('Déconnecté')
+        native_page.locator('#ble-scan').click()
+        expect(native_page.locator('#gan-status')).to_contain_text('Gen4 synchronisé',timeout=12000)
+        assert native_page.evaluate('nativeConnects')==2
+        native_page.close()
         assert not errors,errors
         browser.close()
 finally:

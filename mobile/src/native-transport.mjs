@@ -4,11 +4,11 @@ const validMac=value=>typeof value==='string'&&/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i
 const bytes=value=>value instanceof ArrayBuffer?new Uint8Array(value):ArrayBuffer.isView(value)?new Uint8Array(value.buffer,value.byteOffset,value.byteLength):Uint8Array.from(value);
 const asView=value=>new DataView(Uint8Array.from(bytes(value)).buffer);
 const uuid=value=>String(value).toLowerCase();
-export function scanDevice(result){
+export function scanDevice(result,previous){
  const device=result.device;
  if(!device?.deviceId)return null;
- const name=result.localName||device.name||'';
- const gan=/gan/i.test(name)||(result.uuids??[]).some(id=>uuid(id)===GAN_SERVICE);
+ const name=result.localName||device.name||previous?.name||'';
+ const gan=!!previous?.gan||/gan/i.test(name)||(result.uuids??[]).some(id=>uuid(id)===GAN_SERVICE);
  let address;
  if(gan)for(const [id,value] of Object.entries(result.manufacturerData??{})){
   if((Number(id)&255)!==1||!value||value.byteLength<7)continue;
@@ -16,7 +16,7 @@ export function scanDevice(result){
   address=validMac(Array.from(data.slice(-6).reverse(),v=>v.toString(16).padStart(2,'0')).join(':'));
   if(address)break;
  }
- return {deviceId:device.deviceId,name,gan,address,rssi:result.rssi};
+ return {deviceId:device.deviceId,name,gan,address:address??previous?.address,rssi:result.rssi??previous?.rssi};
 }
 export function createNativeBluetooth(ble,{choose,platform='android'}){
  let closeQueue=Promise.resolve(),selecting=false,activeDevice=null;
@@ -56,11 +56,13 @@ export function createNativeBluetooth(ble,{choose,platform='android'}){
    if(this.gatt.connected)return this.gatt;
    if(this.connecting)throw Error('Connexion déjà en cours');
    this.connecting=true;
+   const gen=++this.generation;
    if(activeDevice&&activeDevice!==this)activeDevice.disconnect();
-   await closeQueue;
-   const gen=++this.generation;activeDevice=this;
    let dropped=false;
    try{
+    await closeQueue;
+    if(gen!==this.generation)throw Error('Connexion annulée');
+    activeDevice=this;
     await ble.connect(this.id,()=>{
      if(gen!==this.generation)return;
      dropped=true;const was=this.gatt.connected;this.gatt.connected=false;this.generation++;this.services=null;this.subscriptions.clear();
