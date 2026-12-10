@@ -20,6 +20,8 @@ export function setFocusMotion(shell:HTMLElement,active:boolean){
  }else{
   shell.classList.remove('practice-focus');
   for(const el of visible()){
+   // Mobile navigation must be tappable immediately when a solve ends.
+   if(matchMedia('(max-width:720px)').matches&&el.matches('.header-nav,.mobile-secondary'))continue;
    if(opacity.has(el)&&opacity.get(el)===1)continue;
    const panel=el.matches('#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#metrics-widget .metric-card');
    const slide=el.matches('.header-nav,.head-session,.timer-actions,.training-actions,.training-options,.training-top');
