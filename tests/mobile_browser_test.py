@@ -48,6 +48,10 @@ try:
                 else:
                     assert page.locator('header .header-nav button').count()==7
                 assert page.locator('[data-nav]').evaluate_all('(buttons)=>buttons.every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&r.width>0})'),(w,h,name)
+            if w<=720:
+                # Sample the first visible frame and the entire tab transition, not just its end.
+                positions=page.evaluate('''async()=>{const result=[];location.hash='timer';const until=performance.now()+360;while(performance.now()<until){await new Promise(requestAnimationFrame);const e=document.getElementById('clock');if(e.getClientRects().length){const r=e.getBoundingClientRect();result.push([r.top,r.left]);}}return result;}''')
+                assert len(positions)>2 and max(p[0] for p in positions)-min(p[0] for p in positions)<1.1 and max(p[1] for p in positions)-min(p[1] for p in positions)<1.1,(w,h,positions)
             nav('timer')
             if w<=720:
                 assert page.evaluate('document.documentElement.scrollHeight<=innerHeight+1'),(w,h,'timer',page.evaluate('document.documentElement.scrollHeight'))
@@ -94,6 +98,13 @@ try:
         expect(page.locator('.chrono-touch')).to_have_count(0,timeout=1000)
         cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]})
         expect(page.locator('#mobile-penalties')).to_be_visible()
+        toast=page.locator('#achievement-toast')
+        expect(toast.locator('strong')).to_have_text('Le cube a perdu')
+        toast.tap()
+        expect(toast.locator('strong')).to_have_text('Une minute papillon')
+        toast.tap()
+        expect(toast.locator('strong')).to_have_text('Trente secondes chrono')
+        expect(page.locator('#timer-status')).to_have_text('Résolution terminée')
         page.locator('[data-mobile-penalty="+2"]').tap()
         expect(page.locator('[data-mobile-penalty="+2"]')).to_have_attribute('aria-pressed','true')
         page.locator('[data-mobile-penalty="DNF"]').tap()
@@ -215,6 +226,14 @@ try:
         expect(desktop.locator('#metrics-widget')).to_be_hidden()
         expect(desktop.locator('#last-solve-widget')).to_be_hidden()
         desktop.keyboard.press('Space')
+        expect(desktop.locator('#timer-status')).to_have_text('Résolution terminée')
+        toast=desktop.locator('#achievement-toast')
+        expect(toast.locator('strong')).to_have_text('Le cube a perdu')
+        toast.click()
+        expect(toast.locator('strong')).to_have_text('Une minute papillon')
+        toast.focus()
+        desktop.keyboard.press('Space')
+        expect(toast.locator('strong')).to_have_text('Trente secondes chrono')
         expect(desktop.locator('#timer-status')).to_have_text('Résolution terminée')
         expect(desktop.locator('#last-solve-widget')).to_be_visible()
         desktop.locator('#recent-times [data-recent-solve]').first.click()
