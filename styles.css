@@ -1314,3 +1314,13 @@ html[data-theme=dark]{--chart-single:#87b0fc;--chart-ao5:#53d5a3;--chart-ao12:#f
 @media(max-width:720px){#page-stats .progress-card,#page-stats .distribution-card{padding:12px;margin:9px 0}.progress-toolbar{gap:7px}.progress-legend{gap:7px 9px}.progress-svg text{font-size:14px}.progress-selection{gap:5px}.distribution-bin small{font-size:9px}}
 
 .achievement-toast-close{font-size:19px;color:#99b2c8;align-self:flex-start;line-height:1}.achievement-toast:focus-visible{outline:2px solid #99c9f0;outline-offset:2px}
+
+/* Mobile hold-to-start feedback doesn't change the timer's position. */
+.mobile-hold-setting,.hold-indicator{display:none}
+@media(max-width:720px){
+ .mobile-hold-setting{display:block}
+ #page-timer[data-hold=waiting] #clock{color:#e45858!important}
+ #page-timer[data-hold=ready] #clock{color:#36ae70!important}
+ html[data-theme=light] #page-timer[data-hold=ready] #clock{color:#187c44!important}
+ #page-timer .hold-indicator:not([hidden]){display:block;position:absolute;bottom:100%;left:0;right:0;text-align:center;padding:0 4px 5px;color:var(--muted);font-size:11px;pointer-events:none}
+}
