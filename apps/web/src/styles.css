@@ -1262,7 +1262,7 @@ html[data-theme=light] #page-timer[data-inspecting=true] #clock{color:#946400}
 #pb-inline-web{margin:2px 0 0;padding:2px 0;white-space:normal}
 @media(max-width:1099px){#pb-inline-web{display:none}}
 @media(max-width:720px){
- #page-timer{--mobile-clock-top:max(130px,28dvh);--mobile-stage-top:calc(var(--mobile-clock-bottom,48dvh) + 5px)}
+ #page-timer{--mobile-clock-top:max(130px,27dvh);--mobile-stage-top:calc(var(--mobile-clock-bottom,48dvh) + 5px)}
  #page-timer .scramble-block{margin-top:5px}
  .shell[data-page=timer] #page-timer:is([data-mode=manual],[data-mode=gan]) .clock-block,.shell.practice-focus[data-page=timer] #page-timer:is([data-mode=manual],[data-mode=gan]) .clock-block{position:fixed;inset:var(--mobile-clock-top) 12px auto;width:auto;z-index:3;transform:none;display:block}
  #page-timer:is([data-mode=manual],[data-mode=gan]) .clock-block #clock{font-size:clamp(38px,calc(min(12dvh,23vw)*var(--timer-scale)),min(26vw,14dvh));line-height:1.02;margin:0 0 3px}
