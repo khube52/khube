@@ -44,6 +44,7 @@ try:
                 assert page.locator('[data-nav]').count()==7
                 if w<=720:
                     assert page.locator('.shell > .header-nav button:visible').count()==4
+                    assert page.locator('.shell > .header-nav').evaluate("e=>getComputedStyle(e).backgroundColor==='rgba(0, 0, 0, 0)'")
                     assert page.locator('.mobile-secondary button').count()==2
                     assert page.locator('.shell > .header-nav').evaluate('(el)=>Math.abs(el.getBoundingClientRect().bottom-innerHeight)<=1')
                 else:
@@ -463,16 +464,24 @@ try:
             expect(check.locator('#scramble')).not_to_have_text('Chargement…',timeout=20000)
             check.locator('[data-nav=settings]').click()
             check.locator('#panel-motion').select_option('on')
+            check.locator('#instant-tps-enabled').check()
+            check.locator('#timer-font').select_option('tech')
+            expect(check.locator('.sample-clock svg')).to_have_count(5)
+            check.locator('#timer-font').select_option('racing')
+            expect(check.locator('.sample-clock svg')).to_have_count(5)
+            check.locator('#timer-font').select_option('mono')
             check.locator('[data-nav=timer]').click()
             check.wait_for_timeout(250)
             if check.locator('#focus-toggle').get_attribute('aria-pressed')!='true':
                 check.locator('#focus-toggle').click()
             # Capture actual animation frames. The outgoing mobile cube must share the nav fade.
             if touch:
+                tps_pos=check.locator('#instant-tps').bounding_box()
                 check.evaluate("""()=>{window.focusSamples=[];const until=performance.now()+800;const tick=()=>{const read=s=>{const e=document.querySelector(s);return e.getClientRects().length?Number(getComputedStyle(e).opacity):0;};window.focusSamples.push([read('#page-timer .stage'),read('.header-nav')]);if(performance.now()<until)requestAnimationFrame(tick);};requestAnimationFrame(tick);}""")
                 check.locator('#clock').tap()
                 check.wait_for_timeout(850)
                 frames=check.evaluate('window.focusSamples')
+                assert abs(check.locator('#instant-tps').bounding_box()['y']-tps_pos['y'])<1.1
                 assert any(0<a<.98 and 0<b<.98 for a,b in frames),frames
                 assert all(abs(a-b)<.15 for a,b in frames),frames
             else:
@@ -482,6 +491,7 @@ try:
             if touch: check.locator('#clock').tap()
             else: check.keyboard.press('Space')
             expect(check.locator('#timer-status')).to_have_text('Résolution terminée')
+            if touch: expect(check.locator('#mobile-penalties button svg')).to_have_count(3)
             expect(check.locator('.pb-ripple')).to_have_count(0)
             check.wait_for_timeout(300)
             if touch:
@@ -507,6 +517,9 @@ try:
                 assert wave.evaluate("e=>{const r=document.querySelector('#clock').getBoundingClientRect();return Math.abs(parseFloat(e.style.left)-r.x-r.width/2)<2}")
             expect(check.locator('#pb-feedback')).to_be_hidden()
             expect(wave).to_have_count(0,timeout=3000)
+            check.locator('[data-nav=achievements]').click()
+            expect(check.locator('#achievement-progress progress')).to_be_visible()
+            assert set(check.locator('.achievement-card').evaluate_all("els=>els.map(e=>e.dataset.rarity)"))=={'common','uncommon','rare','epic','legendary'}
             check.close()
         assert not errors,errors
         browser.close()
