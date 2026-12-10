@@ -1324,3 +1324,20 @@ html[data-theme=dark]{--chart-single:#87b0fc;--chart-ao5:#53d5a3;--chart-ao12:#f
  html[data-theme=light] #page-timer[data-hold=ready] #clock{color:#187c44!important}
  #page-timer .hold-indicator:not([hidden]){display:block;position:absolute;bottom:100%;left:0;right:0;text-align:center;padding:0 4px 5px;color:var(--muted);font-size:11px;pointer-events:none}
 }
+
+/* Additional cube materials and independent UV-coated surface. */
+.tracube-mark{background:transparent!important;box-shadow:none!important;border:0!important}
+.stats-heading{gap:12px;flex-wrap:wrap;margin-bottom:12px}.stats-heading h1{margin-bottom:0}.stats-heading button{font-size:12px}
+html[data-cube-model=ceramic] :is(.cube-face,.turn-cubie-face){background:#e8e7e1;border:0;padding:1.5px;gap:3px;border-radius:6px}
+html[data-cube-model=ceramic] :is(.cube-face,.turn-cubie-face) .sticker{border-radius:16%;border:0;box-shadow:inset 0 1px 2px #fff8,inset 0 -2px 3px #0002;background-image:linear-gradient(145deg,#fff5 0%,transparent 42%,#0002 100%)}
+html[data-cube-model=frost] :is(.cube-face,.turn-cubie-face){background:#27313a;border:0;padding:1.5px;gap:2.4px;border-radius:6px}
+html[data-cube-model=frost] :is(.cube-face,.turn-cubie-face) .sticker{border:0;border-radius:12%;filter:saturate(.75);background-image:linear-gradient(145deg,#fff3,transparent 60%);box-shadow:inset 0 0 0 1px #fff3}
+html[data-cube-model=orbit] :is(.cube-face,.turn-cubie-face){background:transparent;border:0;padding:.6px;gap:1.7px}
+html[data-cube-model=orbit] :is(.cube-face,.turn-cubie-face) .sticker{border:0;border-radius:25%;background-image:linear-gradient(145deg,#fff4,transparent 44%,#0002);box-shadow:inset 0 -1px 2px #0002}
+html[data-cube-model=orbit] :is(.cube-face,.turn-cubie-face) .sticker[data-piece="4"]{border-radius:45%}
+.cube-gloss-setting{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}.cube-gloss-setting input{accent-color:var(--accent)}
+/* Gloss is a light overlay, not a change to sticker color or piece geometry. Works on animated and static faces. */
+html[data-cube-gloss=true] :is(.cube-face,.turn-cubie-face) .sticker{
+ background-image:linear-gradient(151deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.20) 15%,transparent 31%,transparent 48%,rgba(255,255,255,.21) 49%,rgba(255,255,255,.08) 57%,transparent 68%,rgba(0,0,0,.19) 100%);
+ box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 2px rgba(0,0,0,.25),inset 1px 0 1px rgba(255,255,255,.14);
+}
