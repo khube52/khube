@@ -1146,10 +1146,10 @@ html[data-theme=light] .split-delta.faster{color:#187c44}html[data-theme=light] 
 @media(min-width:900px){#page-training[data-detail=true] #training-case-head{position:fixed;left:12px;bottom:12px;transform:none}}
 @media(max-width:720px){.training-catalog-actions{align-items:stretch;flex-direction:column}.training-catalog-actions .training-bulk{justify-content:flex-start}}
 
-.achievement-toast{position:fixed;right:14px;bottom:14px;z-index:1200;display:flex;align-items:center;gap:12px;width:min(330px,calc(100vw - 28px));padding:12px 14px;background:#1b2838;color:#f1f5f9;border:1px solid #42546a;border-left:3px solid #73b5e4;border-radius:6px;box-shadow:0 12px 36px #0005;text-align:left;pointer-events:none}
+.achievement-toast{position:fixed;right:14px;bottom:14px;z-index:1200;display:flex;align-items:center;gap:12px;width:min(330px,calc(100vw - 28px));padding:12px 14px;background:#1b2838;color:#f1f5f9;border:1px solid #42546a;border-left:3px solid #73b5e4;border-radius:6px;box-shadow:0 12px 36px #0005;text-align:left;pointer-events:auto;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .achievement-toast[hidden]{display:none}
 .achievement-toast-icon{width:46px;height:46px;flex:none;display:grid;place-items:center;background:#33475d;border:1px solid #637d9a;color:#ffda8b;font-size:26px;border-radius:4px}
-.achievement-toast>div{display:grid;gap:4px;min-width:0}.achievement-toast>div>span{font-size:10px;color:#99c9f0;text-transform:uppercase;letter-spacing:.08em}.achievement-toast strong{font-size:15px}.achievement-toast small{font-size:11px;color:#c3d0df;line-height:1.35}
+.achievement-toast-copy{display:grid;gap:4px;min-width:0;flex:1}.achievement-toast-copy>span{font-size:10px;color:#99c9f0;text-transform:uppercase;letter-spacing:.08em}.achievement-toast strong{font-size:15px}.achievement-toast small{font-size:11px;color:#c3d0df;line-height:1.35}
 @media(max-width:720px){.achievement-toast{bottom:calc(68px + env(safe-area-inset-bottom,0px));right:8px;width:min(330px,calc(100vw - 16px))}}
 
 #page-timer #last-solve-widget,#page-timer #last-solve-widget.floating-widget,#last-solve-content{overflow:clip;overscroll-behavior:none}
@@ -1312,3 +1312,5 @@ html[data-theme=dark]{--chart-single:#87b0fc;--chart-ao5:#53d5a3;--chart-ao12:#f
 .distribution-summary{font-size:11px;color:var(--muted);margin:8px 0 0}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-width:720px){#page-stats .progress-card,#page-stats .distribution-card{padding:12px;margin:9px 0}.progress-toolbar{gap:7px}.progress-legend{gap:7px 9px}.progress-svg text{font-size:14px}.progress-selection{gap:5px}.distribution-bin small{font-size:9px}}
+
+.achievement-toast-close{font-size:19px;color:#99b2c8;align-self:flex-start;line-height:1}.achievement-toast:focus-visible{outline:2px solid #99c9f0;outline-offset:2px}
