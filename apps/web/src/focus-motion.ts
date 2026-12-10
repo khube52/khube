@@ -1,13 +1,14 @@
 import {interfaceMotion} from './panels.js';
 
-// Animate real elements before applying the existing focus layout. Keep the cube and clock fixed.
+// Animate real elements before applying focus layout. Keep the clock and visible cube geometry fixed; fade the mobile manual stage with the other outgoing controls.
 const targets='.header-nav,.mobile-secondary,.head-session,.scramble-block,.view-switch,.training-view-controls,.timer-status,#training-status,.timer-actions,.training-actions,#timer-hint,.training-top,.training-case-corner,.training-options,#last-solve-widget,#metrics-widget,#recent-widget,#training-alg-widget,#training-stats,.training-history-details,#live-hint,#last-line,.training-live>div:not(:has(#training-tps,#training-free-tps)),#rail-toggle,#training-stat-toggle,#notice';
 type MotionState={active:boolean;animations:Animation[];timer:number};
 const states=new WeakMap<HTMLElement,MotionState>();
 export function setFocusMotion(shell:HTMLElement,active:boolean){
  const previous=states.get(shell);
  if(previous?.active===active||!previous&&!active)return;
- const visible=()=>Array.from(shell.querySelectorAll<HTMLElement>(targets)).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&!(active&&el.matches('#training-detail[data-mode=manual][data-phase=running] .training-actions')));
+ const mobileManual=matchMedia('(max-width:720px)').matches&&shell.dataset.page==='timer'&&!!shell.querySelector('#page-timer[data-mode=manual]');const stageSelector='#page-timer[data-mode=manual] .stage';
+ const visible=()=>Array.from(shell.querySelectorAll<HTMLElement>(targets+(mobileManual?','+stageSelector:''))).filter(el=>el.getClientRects().length&&getComputedStyle(el).visibility==='visible'&&!(mobileManual&&el.matches(stageSelector+' .view-switch'))&&!(active&&el.matches('#training-detail[data-mode=manual][data-phase=running] .training-actions')));
  const opacity=new Map(visible().map(el=>[el,Number(getComputedStyle(el).opacity)]));
  if(previous){clearTimeout(previous.timer);previous.animations.forEach(a=>a.cancel());}
  const state:MotionState={active,animations:[],timer:0};states.set(shell,state);

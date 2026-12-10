@@ -230,6 +230,10 @@ try:
         card.tap()
         expect(page.locator('[data-pool]:checked')).to_have_count(1)
         expect(page.locator('#training-selection-count')).to_have_text('1 cas sélectionné')
+        assert page.locator('#training-cards .training-card-open strong').first.evaluate("e=>getComputedStyle(e).userSelect==='none'")
+        assert page.locator('#training-cards .training-card-open strong').first.evaluate("e=>!e.dispatchEvent(new Event('selectstart',{bubbles:true,cancelable:true}))")
+        assert page.locator('#training-cards .training-card-open strong').first.evaluate("e=>!e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))")
+        assert page.evaluate('window.getSelection().toString()')==''
         page.locator('#training-selection-mode').tap()
         expect(page.locator('#training-selection-mode')).to_have_attribute('aria-pressed','false')
         expect(page.locator('[data-pool]').nth(1)).to_be_checked()
@@ -441,6 +445,59 @@ try:
         expect(desktop.locator('#cube-gloss')).to_be_checked()
         expect(desktop.locator('html')).to_have_attribute('data-cube-gloss','true')
         desktop.close()
+        # Isolated fresh histories: a slower first solve, then a genuine strict PB.
+        for touch in (False,True):
+            check=browser.new_page(viewport={'width':390,'height':844} if touch else {'width':1366,'height':768},has_touch=touch,is_mobile=touch,reduced_motion='reduce',service_workers='block')
+            check.on('pageerror',lambda e:errors.append(str(e)))
+            check.goto(f'http://127.0.0.1:{server.server_port}/')
+            expect(check.locator('#scramble')).not_to_have_text('Chargement…',timeout=20000)
+            check.locator('[data-nav=settings]').click()
+            check.locator('#panel-motion').select_option('on')
+            check.locator('[data-nav=timer]').click()
+            check.wait_for_timeout(250)
+            if check.locator('#focus-toggle').get_attribute('aria-pressed')!='true':
+                check.locator('#focus-toggle').click()
+            # Capture actual animation frames. The outgoing mobile cube must share the nav fade.
+            if touch:
+                check.evaluate("""()=>{window.focusSamples=[];const until=performance.now()+800;const tick=()=>{const read=s=>{const e=document.querySelector(s);return e.getClientRects().length?Number(getComputedStyle(e).opacity):0;};window.focusSamples.push([read('#page-timer .stage'),read('.header-nav')]);if(performance.now()<until)requestAnimationFrame(tick);};requestAnimationFrame(tick);}""")
+                check.locator('#clock').tap()
+                check.wait_for_timeout(850)
+                frames=check.evaluate('window.focusSamples')
+                assert any(0<a<.98 and 0<b<.98 for a,b in frames),frames
+                assert all(abs(a-b)<.15 for a,b in frames),frames
+            else:
+                check.keyboard.press('Space')
+            expect(check.locator('#timer-status')).to_have_text('Résolution en cours')
+            check.wait_for_timeout(1200)
+            if touch: check.locator('#clock').tap()
+            else: check.keyboard.press('Space')
+            expect(check.locator('#timer-status')).to_have_text('Résolution terminée')
+            expect(check.locator('.pb-ripple')).to_have_count(0)
+            check.wait_for_timeout(300)
+            if touch:
+                check.locator('#clock').tap()
+            else:
+                check.keyboard.press('Space')
+                expect(check.locator('#timer-status')).to_have_text('Prêt à résoudre')
+                check.keyboard.press('Space')
+            expect(check.locator('#timer-status')).to_have_text('Résolution en cours')
+            check.wait_for_timeout(260)
+            if touch:
+                box=check.locator('#clock').bounding_box()
+                px,py=round(box['x']+box['width']/2),round(box['y']+box['height']/2)
+                check.touchscreen.tap(px,py)
+            else:
+                check.keyboard.press('Space')
+            wave=check.locator('.pb-ripple')
+            expect(wave).to_have_count(1)
+            assert wave.evaluate("e=>e.getAnimations().length===1 && getComputedStyle(e).backgroundImage.includes('radial-gradient')")
+            if touch:
+                assert wave.evaluate("e=>[parseFloat(e.style.left),parseFloat(e.style.top)]")==[px,py]
+            else:
+                assert wave.evaluate("e=>{const r=document.querySelector('#clock').getBoundingClientRect();return Math.abs(parseFloat(e.style.left)-r.x-r.width/2)<2}")
+            expect(check.locator('#pb-feedback')).to_be_hidden()
+            expect(wave).to_have_count(0,timeout=2000)
+            check.close()
         assert not errors,errors
         browser.close()
 finally:

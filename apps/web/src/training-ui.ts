@@ -55,6 +55,7 @@ export class TrainingUI {
    const timer=window.setTimeout(()=>{
     if(this.selectionPress?.id!==id||!button.isConnected||!this.active||this.$('training-catalog').hidden)return;
     const caseId=button.dataset.case!;
+    window.getSelection()?.removeAllRanges();
     this.suppressSelectionClick=button;
     this.setSelectionMode(true);
     if(!this.pool.has(caseId)){this.pool.add(caseId);this.updateRandom();}
@@ -64,7 +65,11 @@ export class TrainingUI {
   cards.addEventListener('pointermove',e=>{const p=this.selectionPress;if(p?.id===e.pointerId&&Math.hypot(e.clientX-p.x,e.clientY-p.y)>10)this.cancelSelectionPress();});
   const stop=(e:PointerEvent)=>{if(this.selectionPress?.id===e.pointerId)this.cancelSelectionPress();};
   for(const name of ['pointerup','pointercancel','lostpointercapture'] as const)cards.addEventListener(name,stop);
-  cards.addEventListener('contextmenu',e=>{const b=(e.target as Element).closest('button[data-case]');if(b&&(this.selectionPress?.button===b||this.suppressSelectionClick===b))e.preventDefault();});
+  const clearNativeSelection=()=>{const selection=window.getSelection();if(selection&&((selection.anchorNode&&cards.contains(selection.anchorNode))||(selection.focusNode&&cards.contains(selection.focusNode))))selection.removeAllRanges();};
+  cards.addEventListener('selectstart',e=>{e.preventDefault();clearNativeSelection();});
+  cards.addEventListener('dragstart',e=>e.preventDefault());
+  cards.addEventListener('contextmenu',e=>{if((e.target as Element).closest('.training-card')&&(this.selectionMode||this.selectionPress||this.suppressSelectionClick||matchMedia('(any-pointer:coarse)').matches)){e.preventDefault();clearNativeSelection();}});
+  cards.addEventListener('pointerup',clearNativeSelection);
   this.root.addEventListener('keydown',e=>{if(e.key==='Escape'&&this.selectionMode){e.preventDefault();this.setSelectionMode(false);}});
  }
  private updateRandom(){const toggle=this.$('training-selection-mode');toggle.setAttribute('aria-pressed',String(this.selectionMode));toggle.textContent=this.selectionMode?'Terminer la sélection':'Mode sélection';this.$('training-selection-count').textContent=this.pool.size+' cas sélectionné'+(this.pool.size>1?'s':'');const cards=this.$('training-cards');cards.dataset.selectionMode=String(this.selectionMode);cards.querySelectorAll<HTMLButtonElement>('button[data-case]').forEach(button=>{const selected=this.pool.has(button.dataset.case!);const card=button.closest<HTMLElement>('.training-card')!;card.dataset.selected=String(selected);const checkbox=card.querySelector<HTMLInputElement>('input[data-pool]')!;checkbox.checked=selected;if(this.selectionMode)button.setAttribute('aria-pressed',String(selected));else button.removeAttribute('aria-pressed');});const b=this.$<HTMLButtonElement>('training-random');b.disabled=!this.pool.size;const apply=this.$<HTMLButtonElement>('training-bulk-apply');apply.disabled=!this.pool.size;apply.textContent='Appliquer ('+this.pool.size+')';b.textContent=`⤨ Entraîner un cas de la sélection (${this.pool.size})`;}
