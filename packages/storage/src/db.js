@@ -1,6 +1,6 @@
 import { emptyTraining } from '../../core/src/training.js';
 import { parseAlg, normalizeMove } from '../../core/src/cube.js';
-export const FONT_CHOICES = ['modern', 'classic', 'mono', 'rounded', 'digital', 'humanist', 'serif', 'georgia', 'condensed', 'terminal', 'wide'];
+export const FONT_CHOICES = ['mono', 'tech', 'racing', 'digital'];
 export const BACKGROUND_CHOICES = ['default', 'paper', 'mist', 'sand', 'slate', 'mint', 'aqua', 'lilac', 'peach', 'blush', 'lemon', 'aurora', 'custom'];
 export const PALETTE_CHOICES = ['sage', 'ocean', 'lavender', 'terracotta', 'graphite', 'rose', 'emerald', 'cobalt', 'violet', 'coral', 'amber', 'teal', 'custom'];
 export const PANEL_MOTION_CHOICES = ['auto', 'on', 'off'];
@@ -9,6 +9,12 @@ export function validateAppearance(value) {
     if (value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value)))
         throw Error('Apparence invalide');
     const a = { ...appearanceDefaults(), ...(value ?? {}) };
+    // Migrate legacy fonts from existing backups and presets, rejecting unknown values.
+    const legacy = { modern: 'tech', classic: 'tech', rounded: 'tech', humanist: 'tech', serif: 'tech', georgia: 'tech', condensed: 'racing', terminal: 'mono', wide: 'racing' };
+    a.font = legacy[a.font] ?? a.font;
+    a.timerFont = legacy[a.timerFont] ?? a.timerFont;
+    if (a.font === 'digital')
+        a.font = 'mono';
     // Earlier releases forced panel motion off. Adopt the new default once for legacy saves.
     if (value && typeof value === 'object' && !('panelColor' in value) && !('panelOpacity' in value) && a.panelMotion === 'off')
         a.panelMotion = 'on';
@@ -24,7 +30,7 @@ export function validateAudio(value, max = 17000000) { if (value === undefined |
 export function validateSounds(value) { if (value === undefined)
     return soundDefaults(); if (!value || typeof value !== 'object' || Array.isArray(value))
     throw Error('Sons invalides'); const s = value; return { pb: validateAudio(s.pb), completion: validateAudio(s.completion) }; }
-export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', cubeModel: 'classic', cubeGloss: false, sessionId: 'main', inspectionEnabled: false, mobileHoldToStart: false, sliceScrambles: false, instantTps: false, appearance: appearanceDefaults(), presets: [], unlocked: [] } });
+export const defaults = () => ({ version: 1, sessions: [{ id: 'main', name: 'Session principale', createdAt: new Date().toISOString() }], solves: [], training: emptyTraining(), settings: { theme: 'dark', view: '3d', cubeModel: 'classic', cubeGloss: false, sessionId: 'main', inspectionEnabled: false, mobileHoldToStart: false, mobileHideCube: false, sliceScrambles: false, instantTps: false, appearance: appearanceDefaults(), presets: [], unlocked: [] } });
 export function validatePresets(value) { if (value === undefined)
     return []; if (!Array.isArray(value) || value.length > 60)
     throw Error('Presets invalides'); const ids = new Set(); return value.map(p => { if (!p || typeof p.id !== 'string' || !p.id || ids.has(p.id) || typeof p.name !== 'string' || !p.name.trim() || p.name.length > 60 || !['dark', 'light'].includes(p.theme) || (p.secret !== undefined && !SECRET_IDS.includes(p.secret)))
@@ -48,10 +54,10 @@ export function validateSnapshot(input) { const x = input; if (!x || x.version !
     }
 } if (x.settings.inspectionEnabled !== undefined && typeof x.settings.inspectionEnabled !== 'boolean')
     throw Error('Inspection invalide'); if (x.settings.cubeModel !== undefined && !['classic', 'transparent', 'white', 'stickerless', 'ceramic', 'frost', 'orbit'].includes(x.settings.cubeModel))
-    throw Error('Modèle de cube invalide'); for (const key of ['sliceScrambles', 'instantTps', 'mobileHoldToStart', 'cubeGloss'])
+    throw Error('Modèle de cube invalide'); for (const key of ['sliceScrambles', 'instantTps', 'mobileHoldToStart', 'mobileHideCube', 'cubeGloss'])
     if (x.settings[key] !== undefined && typeof x.settings[key] !== 'boolean')
         throw Error('Réglage chrono invalide'); const events = x.settings.achievementEvents; if (events !== undefined && (!events || typeof events !== 'object' || ['flower', 'cubeception'].some(key => events[key] !== undefined && (typeof events[key] !== 'string' || !Number.isFinite(Date.parse(events[key]))))))
-    throw Error('Événement de succès invalide'); const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, cubeModel: x.settings.cubeModel ?? 'classic', cubeGloss: x.settings.cubeGloss ?? false, inspectionEnabled: x.settings.inspectionEnabled ?? false, mobileHoldToStart: x.settings.mobileHoldToStart ?? false, sliceScrambles: x.settings.sliceScrambles ?? false, instantTps: x.settings.instantTps ?? false, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
+    throw Error('Événement de succès invalide'); const training = validateTraining(x.training); return structuredClone({ ...x, training, settings: { ...x.settings, cubeModel: x.settings.cubeModel ?? 'classic', cubeGloss: x.settings.cubeGloss ?? false, inspectionEnabled: x.settings.inspectionEnabled ?? false, mobileHoldToStart: x.settings.mobileHoldToStart ?? false, mobileHideCube: x.settings.mobileHideCube ?? false, sliceScrambles: x.settings.sliceScrambles ?? false, instantTps: x.settings.instantTps ?? false, appearance: validateAppearance(x.settings.appearance), presets: validatePresets(x.settings.presets), unlocked: Array.isArray(x.settings.unlocked) ? [...new Set(x.settings.unlocked.filter(v => SECRET_IDS.includes(v)))] : [], ...(x.settings.sounds !== undefined ? { sounds: validateSounds(x.settings.sounds) } : {}) } }); }
 export class LocalStore {
     db;
     async open() { this.db = await new Promise((resolve, reject) => { const r = indexedDB.open('khube', 1); r.onupgradeneeded = () => r.result.createObjectStore('state'); r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); r.onblocked = () => reject(Error('Fermer les autres onglets Tracube')); }); return new Promise((resolve, reject) => { const r = this.db.transaction('state').objectStore('state').get('snapshot'); r.onsuccess = () => { try {
