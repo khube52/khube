@@ -88,9 +88,12 @@ export function recordFeedback(_root, toast, message, dismiss) {
         catch { }
     } notes([880, 1174.66], .045); };
     const mobile = _root.querySelector('#pb-inline-mobile'), web = _root.querySelector('#pb-inline-web');
-    const label = (ms) => 'Nouveau record personnel · −' + (ms / 1000).toFixed(2).replace('.', ',') + ' s';
-    const clearMobile = () => { clearTimeout(pbTimeout); mobile.getAnimations().forEach(a => a.cancel()); mobile.hidden = true; mobile.textContent = ''; };
-    const setLastRecord = (ms) => { web.hidden = ms === null; web.textContent = ms === null ? '' : label(ms); };
+    let wave = null, waveTimer = 0;
+    const clearMobile = () => { clearTimeout(pbTimeout); mobile.hidden = true; mobile.textContent = ''; };
+    const setLastRecord = (_ms) => { web.hidden = true; web.textContent = ''; };
+    const clearWave = () => { clearTimeout(waveTimer); wave?.remove(); wave = null; };
+    const ripple = (origin) => { clearWave(); if (!interfaceMotion() || matchMedia('(prefers-reduced-motion: reduce)').matches)
+        return; const c = _root.querySelector('#clock').getBoundingClientRect(), x = origin?.x ?? (c.left + c.width / 2), y = origin?.y ?? (c.top + c.height / 2); const el = document.createElement('span'); el.className = 'pb-ripple'; el.setAttribute('aria-hidden', 'true'); el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.setProperty('--ripple-diameter', Math.ceil(2 * Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))) + 'px'); document.body.append(el); wave = el; waveTimer = window.setTimeout(clearWave, 950); };
     const complete = () => { hide(); clearMobile(); if (audio?.state === 'suspended')
         void audio.resume().catch(() => { }); playCompletion(); };
     const celebrate = (text, title = 'Nouveau record personnel !', withSound = true, duration = 5500) => { hide(); toast.querySelector('strong').textContent = title; const kicker = toast.querySelector('.pb-copy small'); if (kicker)
@@ -131,11 +134,10 @@ export function recordFeedback(_root, toast, message, dismiss) {
         } soundRevision++; try {
             localStorage.removeItem(key);
         }
-        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); celebrate('Aperçu de la célébration du record personnel.'); }, complete, discover(name) { celebrate(`${name} est disponible dans tes presets.`, 'Easter egg découvert !', false, 4000); }, show(ms) { hide(); clearMobile(); setLastRecord(ms); mobile.textContent = label(ms); mobile.hidden = false; if (interfaceMotion())
-            mobile.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 }); pbTimeout = window.setTimeout(clearMobile, 5500); if (custom)
+        catch { } custom = ''; buffer = null; decode = null; }, preview() { unlock(); ripple(); play(); }, complete, discover(name) { celebrate(`${name} est disponible dans tes presets.`, 'Easter egg découvert !', false, 4000); }, show(_ms, origin) { hide(); clearMobile(); setLastRecord(); ripple(origin); if (custom)
             play();
         else
-            playCompletion(); }, dispose() { hide(); clearMobile(); try {
+            playCompletion(); }, dispose() { hide(); clearMobile(); clearWave(); try {
             source?.stop();
         }
         catch { } window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('click', unlock, true); window.removeEventListener('keydown', unlock, true); dismiss.removeEventListener('click', hide); if (audio)

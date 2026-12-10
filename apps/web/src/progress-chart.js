@@ -1,18 +1,22 @@
 import { average, effective, formatTime, sessionMoments } from '../../../packages/core/src/timer.js';
-const definitions = [{ key: 'single', label: 'Temps', color: 'var(--chart-single)' }, { key: 'ao5', label: 'Ao5', color: 'var(--chart-ao5)' }, { key: 'ao12', label: 'Ao12', color: 'var(--chart-ao12)' }, { key: 'ao50', label: 'Ao50', color: 'var(--chart-ao50)' }, { key: 'best', label: 'Record', color: 'var(--chart-best)' }];
+const definitions = [{ key: 'single', label: 'Temps', color: 'var(--chart-single)' }, { key: 'ao5', label: 'Ao5', color: 'var(--chart-ao5)' }, { key: 'ao12', label: 'Ao12', color: 'var(--chart-ao12)' }, { key: 'ao50', label: 'Ao50', color: 'var(--chart-ao50)' }, { key: 'ao100', label: 'Ao100', color: 'var(--chart-ao100)' }, { key: 'mean', label: 'Moyenne cumulée', color: 'var(--chart-mean)' }, { key: 'best', label: 'Record', color: 'var(--chart-best)' }];
 const finite = (n) => n !== null && Number.isFinite(n) ? n : null;
 export function progressPoints(solves, range) {
     const start = range > 0 ? Math.max(0, solves.length - range) : 0;
-    let best = Infinity;
+    let best = Infinity, sum = 0, valid = 0;
     const points = [];
     for (let i = 0; i < solves.length; i++) {
         const solve = solves[i], single = finite(effective(solve)), record = single !== null && single < best;
+        if (single !== null) {
+            sum += single;
+            valid++;
+        }
         if (record)
             best = single;
         if (i < start)
             continue;
         const window = (n) => i + 1 < n ? null : finite(average(solves.slice(i + 1 - n, i + 1), n));
-        points.push({ index: i + 1, solve, single, ao5: window(5), ao12: window(12), ao50: window(50), best: finite(best), record });
+        points.push({ index: i + 1, solve, single, ao5: window(5), ao12: window(12), ao50: window(50), ao100: window(100), mean: valid ? sum / valid : null, best: finite(best), record });
     }
     return points;
 }
@@ -28,11 +32,11 @@ export function chartBounds(points, keys) { let min = Infinity, max = -Infinity;
     } if (!Number.isFinite(min))
     return null; const span = Math.max(1000, max - min), step = niceStep(span * 1.1); const lo = Math.max(0, Math.floor((min - span * .06) / step) * step), hi = Math.max(lo + step, Math.ceil((max + span * .06) / step) * step); return { lo, hi, step }; }
 export function mountProgress(chart, histogram) {
-    let list = [], range = 100, selected = -1;
+    let list = [], range = 100, selected = -1, offset = 0;
     const enabled = new Set(['single', 'ao5', 'ao12', 'best']);
-    chart.innerHTML = '<div class="progress-toolbar"><label>Résolutions <select aria-label="Période du graphique"><option value="50">50 dernières</option><option value="100" selected>100 dernières</option><option value="500">500 dernières</option><option value="0">Toutes</option></select></label><div class="progress-legend" aria-label="Courbes affichées"></div></div><div class="progress-plot"></div><div class="progress-selection" hidden><label class="sr-only" for="progress-point">Résolution sélectionnée</label><input id="progress-point" type="range" min="0" value="0"><div class="progress-point-info" aria-live="polite"></div><button type="button" class="text-btn progress-detail">Détails ↗</button></div>';
+    chart.innerHTML = '<div class="progress-toolbar"><label>Résolutions <select aria-label="Période du graphique"><option value="50">50 dernières</option><option value="100" selected>100 dernières</option><option value="500">500 dernières</option><option value="0">Toutes</option><option value="custom" hidden>Zoom personnalisé</option></select></label><div class="progress-legend" aria-label="Courbes affichées"></div></div><div class="chart-window"><button type="button" data-chart-pan="older" aria-label="Résolutions précédentes">‹</button><input id="chart-pan" type="range" min="0" max="0" value="0" aria-label="Position de la période"><button type="button" data-chart-pan="newer" aria-label="Résolutions suivantes">›</button><button type="button" data-chart-zoom="in" aria-label="Zoom avant">+</button><button type="button" data-chart-zoom="out" aria-label="Zoom arrière">−</button><span class="chart-window-label"></span></div><div class="progress-plot"></div><div class="progress-selection" hidden><label class="sr-only" for="progress-point">Résolution sélectionnée</label><input id="progress-point" type="range" min="0" value="0"><div class="progress-point-info" aria-live="polite"></div><button type="button" class="text-btn progress-detail">Détails ↗</button></div>';
     const get = (s) => chart.querySelector(s);
-    const legend = get('.progress-legend'), plot = get('.progress-plot'), controls = get('.progress-selection'), slider = get('input'), info = get('.progress-point-info'), details = get('.progress-detail');
+    const legend = get('.progress-legend'), plot = get('.progress-plot'), controls = get('.progress-selection'), slider = get('#progress-point'), info = get('.progress-point-info'), details = get('.progress-detail');
     for (const d of definitions) {
         const label = document.createElement('label'), input = document.createElement('input'), dot = document.createElement('i');
         input.type = 'checkbox';
@@ -46,9 +50,25 @@ export function mountProgress(chart, histogram) {
         else
             enabled.delete(d.key); render(); };
     }
-    get('select').onchange = e => { range = Number(e.target.value); selected = -1; render(); };
+    get('select').onchange = e => { const value = e.target.value; if (value === 'custom')
+        return; range = Number(value); offset = 0; selected = -1; render(); };
+    const pan = get('#chart-pan');
+    const windowSize = () => range || list.length;
+    const moveWindow = (step) => { offset = Math.max(0, Math.min(Math.max(0, list.length - windowSize()), offset + step)); selected = -1; render(); };
+    pan.oninput = () => { offset = Number(pan.max) - Number(pan.value); selected = -1; render(); };
+    get('[data-chart-pan=older]').onclick = () => moveWindow(Math.max(1, Math.floor(windowSize() / 2)));
+    get('[data-chart-pan=newer]').onclick = () => moveWindow(-Math.max(1, Math.floor(windowSize() / 2)));
+    const zoom = (factor) => { range = Math.min(Math.max(5, Math.round(windowSize() * factor)), Math.max(5, list.length)); offset = Math.min(offset, Math.max(0, list.length - range)); selected = -1; render(); };
+    get('[data-chart-zoom=in]').onclick = () => zoom(.5);
+    get('[data-chart-zoom=out]').onclick = () => zoom(2);
     const render = () => {
-        const points = progressPoints(list, range), bounds = chartBounds(points, enabled);
+        get('select').value = [0, 50, 100, 500].includes(range) ? String(range) : 'custom';
+        const end = Math.max(0, list.length - offset), begin = Math.max(0, end - windowSize());
+        pan.max = String(Math.max(0, list.length - windowSize()));
+        pan.value = String(Number(pan.max) - offset);
+        pan.disabled = Number(pan.max) === 0;
+        get('.chart-window-label').textContent = list.length ? (begin + 1) + '–' + end + ' / ' + list.length : '';
+        const points = progressPoints(list.slice(0, end), range), bounds = chartBounds(points, enabled);
         if (!points.length) {
             plot.innerHTML = '<p class="muted">Pas encore de données.</p>';
             controls.hidden = true;
@@ -56,7 +76,8 @@ export function mountProgress(chart, histogram) {
             renderHistogram([]);
             return;
         }
-        const W = 640, H = 278, L = 54, R = 17, T = 14, B = 32, inner = W - L - R, height = H - T - B;
+        const desktop = matchMedia('(min-width:721px)').matches;
+        const W = desktop ? 1000 : 640, H = desktop ? 405 : 278, L = 54, R = 17, T = 14, B = 32, inner = W - L - R, height = H - T - B;
         const x = (i) => L + (points.length === 1 ? inner / 2 : i * inner / (points.length - 1));
         const y = (n) => T + height * (1 - (n - bounds.lo) / (bounds.hi - bounds.lo));
         // Large histories remain responsive while preserving local extremes and gaps.
@@ -121,10 +142,10 @@ export function mountProgress(chart, histogram) {
         if (selected < 0 || selected >= points.length)
             selected = points.length - 1;
         slider.value = String(selected);
-        const select = (index) => { selected = Math.max(0, Math.min(points.length - 1, index)); slider.value = String(selected); const p = points[selected]; const cursor = plot.querySelector('.progress-cursor'); cursor.setAttribute('x1', String(x(selected))); cursor.setAttribute('x2', String(x(selected))); const dot = plot.querySelector('.progress-selected-dot'); dot.style.display = p.single !== null && bounds && enabled.has('single') ? '' : 'none'; dot.setAttribute('cx', String(x(selected))); dot.setAttribute('cy', String(p.single !== null && bounds ? y(p.single) : 0)); info.replaceChildren(); const strong = document.createElement('strong'); strong.textContent = '#' + p.index + ' · ' + formatTime(effective(p.solve)) + (p.solve.penalty === '+2' ? ' +2' : '') + (p.record ? ' · PB' : ''); const small = document.createElement('span'); small.textContent = 'Ao5 ' + fmt(p.ao5) + ' · Ao12 ' + fmt(p.ao12) + ' · Ao50 ' + fmt(p.ao50); info.append(strong, small); details.dataset.progressSolve = p.solve.id; };
+        const select = (index) => { selected = Math.max(0, Math.min(points.length - 1, index)); slider.value = String(selected); const p = points[selected]; const cursor = plot.querySelector('.progress-cursor'); cursor.setAttribute('x1', String(x(selected))); cursor.setAttribute('x2', String(x(selected))); const dot = plot.querySelector('.progress-selected-dot'); dot.style.display = p.single !== null && bounds && enabled.has('single') ? '' : 'none'; dot.setAttribute('cx', String(x(selected))); dot.setAttribute('cy', String(p.single !== null && bounds ? y(p.single) : 0)); info.replaceChildren(); const strong = document.createElement('strong'); strong.textContent = '#' + p.index + ' · ' + formatTime(effective(p.solve)) + (p.solve.penalty === '+2' ? ' +2' : '') + (p.record ? ' · PB' : ''); const small = document.createElement('span'); small.textContent = 'Ao5 ' + fmt(p.ao5) + ' · Ao12 ' + fmt(p.ao12) + ' · Ao50 ' + fmt(p.ao50) + ' · Ao100 ' + fmt(p.ao100) + ' · ' + new Date(p.solve.date).toLocaleDateString('fr-FR'); info.append(strong, small); details.dataset.progressSolve = p.solve.id; };
         slider.oninput = () => select(Number(slider.value));
         const svgEl = plot.querySelector('svg');
-        const fromPointer = (e) => { const rect = svgEl.getBoundingClientRect(); const pos = (e.clientX - rect.left) * W / rect.width; select(Math.round((pos - L) / inner * (points.length - 1))); };
+        const fromPointer = (e) => { const rect = svgEl.getBoundingClientRect(); const m = svgEl.getScreenCTM(); const pos = m ? new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()).x : (e.clientX - rect.left) * W / rect.width; select(Math.round((pos - L) / inner * (points.length - 1))); };
         svgEl.onpointerdown = fromPointer;
         svgEl.onpointermove = e => { if (e.pointerType === 'mouse' && e.buttons === 0)
             fromPointer(e); };
@@ -136,6 +157,6 @@ export function mountProgress(chart, histogram) {
         return;
     } const lo = times.reduce((m, n) => Math.min(m, n), Infinity), hi = times.reduce((m, n) => Math.max(m, n), -Infinity), step = niceStep(Math.max(1000, hi - lo)), base = Math.floor(lo / step) * step, count = Math.max(1, Math.ceil((hi - base) / step) + 1), bins = Array.from({ length: count }, () => 0); for (const n of times)
         bins[Math.min(count - 1, Math.floor((n - base) / step))]++; const max = Math.max(...bins); const { mean, sd } = sessionMoments(points.map(p => p.solve)); histogram.innerHTML = '<div class="distribution-bars">' + bins.map((n, i) => '<div class="distribution-bin" title="' + fmt(base + i * step) + ' – ' + fmt(base + (i + 1) * step) + ' : ' + n + '"><span>' + n + '</span><i style="height:' + Math.max(1, n / max * 120) + 'px"></i><small>' + fmt(base + i * step) + '</small></div>').join('') + '</div><p class="distribution-summary">' + times.length + ' valides · ' + (points.length - times.length) + ' DNF · Moyenne ' + fmt(mean) + ' · σ ' + fmt(sd) + '</p>'; }
-    return { update(solves) { list = solves; selected = -1; render(); } };
+    return { update(solves) { list = solves; offset = 0; selected = -1; render(); } };
 }
 //# sourceMappingURL=progress-chart.js.map
