@@ -1342,8 +1342,8 @@ html[data-cube-gloss=true] :is(.cube-face,.turn-cubie-face) .sticker{
  box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 2px rgba(0,0,0,.25),inset 1px 0 1px rgba(255,255,255,.14);
 }
 
-.pb-ripple{position:fixed;z-index:1100;width:var(--ripple-diameter);height:var(--ripple-diameter);border:2px solid color-mix(in srgb,var(--accent) 80%,transparent);background:radial-gradient(circle,transparent 68%,color-mix(in srgb,var(--accent) 13%,transparent) 100%);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(.015);animation:pb-wave 900ms cubic-bezier(.15,.55,.3,1) forwards}
-@keyframes pb-wave{0%{opacity:.9;transform:translate(-50%,-50%) scale(.015)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+/* A wide translucent moving front stays visible throughout the expansion; WAAPI owns its transform/opacity. */
+.pb-ripple{position:fixed;z-index:1200;display:block;width:var(--ripple-diameter);height:var(--ripple-diameter);border-radius:50%;pointer-events:none;background:radial-gradient(circle closest-side,transparent 0%,transparent 72%,color-mix(in srgb,var(--accent) 12%,transparent) 82%,color-mix(in srgb,var(--accent) 44%,transparent) 94%,color-mix(in srgb,var(--accent) 78%,transparent) 97%,transparent 100%);transform:translate(-50%,-50%) scale(.035);will-change:transform,opacity}
 #pb-inline-mobile,#pb-inline-web{display:none!important}
 @media(max-width:720px){
  #page-timer:is([data-mode=manual],[data-mode=gan]) #mobile-penalties{height:34px;min-height:34px;margin:2px 0;align-items:center}
@@ -1368,3 +1368,8 @@ html[data-cube-gloss=true] :is(.cube-face,.turn-cubie-face) .sticker{
 #training-cards[data-selection-mode=true] .training-card-open{cursor:pointer}
 #training-cards .training-card[data-selected=true] .training-card-open{border-radius:8px;box-shadow:inset 0 0 0 2px var(--accent)}
 #training-cards .training-card[data-selected=true]::after{content:'✓';position:absolute;top:7px;right:7px;width:21px;height:21px;display:grid;place-items:center;background:var(--accent);color:var(--surface);border-radius:50%;font-size:13px;font-weight:700;pointer-events:none}
+
+/* Native selection handles and image callouts must not compete with catalogue gestures. */
+#training-cards,#training-cards *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
+#training-cards img,#training-cards svg{-webkit-user-drag:none}
+@media(max-width:720px){.shell.focus-entering[data-page=timer] #page-timer[data-mode=manual] .stage{pointer-events:none}}

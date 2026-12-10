@@ -202,6 +202,7 @@ export class TrainingUI {
                 if (this.selectionPress?.id !== id || !button.isConnected || !this.active || this.$('training-catalog').hidden)
                     return;
                 const caseId = button.dataset.case;
+                window.getSelection()?.removeAllRanges();
                 this.suppressSelectionClick = button;
                 this.setSelectionMode(true);
                 if (!this.pool.has(caseId)) {
@@ -217,8 +218,15 @@ export class TrainingUI {
             this.cancelSelectionPress(); };
         for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
             cards.addEventListener(name, stop);
-        cards.addEventListener('contextmenu', e => { const b = e.target.closest('button[data-case]'); if (b && (this.selectionPress?.button === b || this.suppressSelectionClick === b))
-            e.preventDefault(); });
+        const clearNativeSelection = () => { const selection = window.getSelection(); if (selection && ((selection.anchorNode && cards.contains(selection.anchorNode)) || (selection.focusNode && cards.contains(selection.focusNode))))
+            selection.removeAllRanges(); };
+        cards.addEventListener('selectstart', e => { e.preventDefault(); clearNativeSelection(); });
+        cards.addEventListener('dragstart', e => e.preventDefault());
+        cards.addEventListener('contextmenu', e => { if (e.target.closest('.training-card') && (this.selectionMode || this.selectionPress || this.suppressSelectionClick || matchMedia('(any-pointer:coarse)').matches)) {
+            e.preventDefault();
+            clearNativeSelection();
+        } });
+        cards.addEventListener('pointerup', clearNativeSelection);
         this.root.addEventListener('keydown', e => { if (e.key === 'Escape' && this.selectionMode) {
             e.preventDefault();
             this.setSelectionMode(false);
