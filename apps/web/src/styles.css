@@ -1341,3 +1341,14 @@ html[data-cube-gloss=true] :is(.cube-face,.turn-cubie-face) .sticker{
  background-image:linear-gradient(151deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.20) 15%,transparent 31%,transparent 48%,rgba(255,255,255,.21) 49%,rgba(255,255,255,.08) 57%,transparent 68%,rgba(0,0,0,.19) 100%);
  box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -1px 2px rgba(0,0,0,.25),inset 1px 0 1px rgba(255,255,255,.14);
 }
+
+.pb-ripple{position:fixed;z-index:1100;width:var(--ripple-diameter);height:var(--ripple-diameter);border:2px solid color-mix(in srgb,var(--accent) 80%,transparent);background:radial-gradient(circle,transparent 68%,color-mix(in srgb,var(--accent) 13%,transparent) 100%);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%) scale(.015);animation:pb-wave 900ms cubic-bezier(.15,.55,.3,1) forwards}
+@keyframes pb-wave{0%{opacity:.9;transform:translate(-50%,-50%) scale(.015)}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+#pb-inline-mobile,#pb-inline-web{display:none!important}
+@media(max-width:720px){
+ #page-timer:is([data-mode=manual],[data-mode=gan]) #mobile-penalties{height:34px;min-height:34px;margin:2px 0;align-items:center}
+ #page-timer:is([data-mode=manual],[data-mode=gan]) #mobile-penalties[hidden]{display:flex!important;visibility:hidden;pointer-events:none;justify-content:center;gap:10px}
+ #page-timer[data-mode=manual] .timer-status{min-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #page-timer[data-mode=manual]{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ #page-timer[data-mode=manual] .clock-block,#page-timer[data-mode=manual] .stage{touch-action:none}
+}
