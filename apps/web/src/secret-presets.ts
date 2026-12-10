@@ -3,10 +3,10 @@ import {ad_music,ad_wallpaper,mogbang_music,mogbang_wallpaper,rzizi_music,rzizi_
 export function secretForName(name:string):SecretId|undefined {const key=name.trim().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return key==='nebula'?'aurora':key==='rzizi'||key==='ad'||key==='mogbang'?key:undefined;}
 export function secretPreset(id:SecretId):AppearancePreset{
  const designs={
-  aurora:{name:'Nébula',palette:'violet',panelColor:'#25203e',timerFont:'terminal'},
-  rzizi:{name:'Rzizi',palette:'rose',panelColor:'#402039',timerFont:'rounded',background:'default',wallpaper:rzizi_wallpaper,music:rzizi_music,wallpaperOpacity:100,panelOpacity:76},
+  aurora:{name:'Nébula',palette:'violet',panelColor:'#25203e',timerFont:'mono'},
+  rzizi:{name:'Rzizi',palette:'rose',panelColor:'#402039',timerFont:'tech',background:'default',wallpaper:rzizi_wallpaper,music:rzizi_music,wallpaperOpacity:100,panelOpacity:76},
   ad:{name:'AD',palette:'cobalt',panelColor:'#182740',timerFont:'mono',background:'default',wallpaper:ad_wallpaper,music:ad_music,wallpaperOpacity:100,panelOpacity:76},
-  mogbang:{name:'mogbang',palette:'violet',panelColor:'#241333',timerFont:'humanist',background:'default',wallpaper:mogbang_wallpaper,music:mogbang_music,wallpaperOpacity:100,panelOpacity:80}
+  mogbang:{name:'mogbang',palette:'violet',panelColor:'#241333',timerFont:'racing',background:'default',wallpaper:mogbang_wallpaper,music:mogbang_music,wallpaperOpacity:100,panelOpacity:80}
  } as const;
  const {name,music='',wallpaper='',background='aurora',wallpaperOpacity=55,panelOpacity=72,...design}=designs[id] as any;
  return {id:'secret-'+id,name,secret:id,theme:'dark',appearance:{...appearanceDefaults(),...design,background,wallpaper,wallpaperOpacity,panelOpacity},sounds:soundDefaults(),music};
